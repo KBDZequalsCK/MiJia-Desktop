@@ -37,7 +37,7 @@
 
 ## 从源码构建
 
-需要 Node.js、Rust 1.98.1、Xcode Command Line Tools。
+需要 Node.js、Rust 1.98.1、Xcode Command Line Tools。若本地依赖被清理（例如 `node_modules/` 被移走），重新开发或运行前端测试前必须先执行 `npm ci` 恢复依赖；`src-tauri/target/` 会在首次 Rust 构建时重新生成。
 
 ```bash
 npm ci
