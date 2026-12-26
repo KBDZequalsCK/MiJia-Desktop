@@ -49,7 +49,10 @@ function copyTexts(source, destination, declaredFile = null) {
     if (stat.isSymbolicLink()) return;
     if (stat.isFile()) found.add(filename);
     else if (stat.isDirectory()) {
-      for (const name of fs.readdirSync(filename)) add(path.join(filename, name));
+      for (const name of fs.readdirSync(filename)) {
+        if (/^(?:\.DS_Store|Icon\r|Thumbs\.db)$/.test(name)) continue;
+        add(path.join(filename, name));
+      }
     }
   }
   for (const name of fs.readdirSync(source)) {

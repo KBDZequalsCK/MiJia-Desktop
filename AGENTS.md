@@ -28,6 +28,22 @@
 - The smart-home Agent only routes requests, splits explicitly independent ordinary actions when useful, and relays cloud answers. Submit independent actions concurrently with distinct UUIDs; preserve only the user's stated actions and shared context. Keep ordered, conditional, same-device dependent and scene requests intact for the cloud. Never enumerate actual devices to split a room/group command or ask which lights before a simple submission.
 - Ordinary MCP requests go directly to the business tool; discovery, status and inventory are not control prerequisites. Simple requests may omit an unclear household; complex requests may ask once for a required household. Relay only an explicit cloud clarification otherwise. Reuse a concise cloud reply or summarize it briefly without a mandatory source prefix. Combine parallel outcomes in input order, preserve partial failures, and stop querying each completed task. Poll only unfinished original UUIDs or necessary truncated pages; never read devices or create another request to verify a completed operation. Keep backend evidence, permissions and anti-replay rules unchanged; host reasoning displays and parallel scheduling remain host-owned.
 
+## Camera talk, live picture and diagnostics
+
+- Ship no diagnostic probes. Before a release build, remove IPC log sinks, environment-variable stream dumps, `eprintln!` timing traces and `HTMLMediaElement` prototype overrides; keep them in development work only and delete them once the cause is found.
+- Opening sound or talk must not rebuild the decoder. Keep the transport clock forward so the MSE timeline does not re-anchor, and cover the transition with a single captured frame that is released on the next presented frame.
+- A live picture that the camera pauses during talk is resumed from the video element's own `pause` event, with a bounded retry interval. Do not add a polling timer, and stop listening when talk ends or the page is cleaned up.
+- Keep the live MSE backward window at 30 seconds and clean down to 15. A shorter window leaves the timeline re-anchor at the first talk without a seek target and freezes the picture. Playback and cloud replay stay at 8 and 4 seconds.
+- macOS windows keep the system title bar overlay and traffic lights; the page must not draw window buttons, a title or an app icon. App secrets stay in the 600-mode private file so a self-signed rebuild does not ask for keychain access again.
+
+## Builds and verification
+
+- Iterate with `npm run tauri dev`: Vite serves the front end with hot updates and Rust builds the debug profile, so a UI change needs no Rust build and a Rust change rebuilds one crate.
+- When a standalone bundle is needed before delivery, run `npm run tauri -- build --debug`. It reuses the debug cache and still produces a signed `.app`, so it is much faster than the release path.
+- Run `bash scripts/build-macos.sh` only for delivery. The release profile uses ThinLTO, one codegen unit, stripped symbols and signing, and keeps its own dependency artifacts, so it is far slower than dev even though both ship the same source.
+- Development and release differ only by optimization, `debug_assertions` branches and packaging. Verify device behavior in dev first, then repeat the regression checklist on the delivered build.
+- Reuse `src-tauri/target/debug/deps` and the release target; treat `src-tauri/target/debug/incremental`, `dist/`, temporary recordings and probe logs as disposable.
+
 ## Independent plugins
 
 - Build plugin UI with the existing shared components exposed by the current client API. Keep layout, control bindings, device assets, and behavior in the independent plugin.

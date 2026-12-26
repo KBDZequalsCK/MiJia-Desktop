@@ -60,6 +60,9 @@ mod widget_pointer;
 pub mod ir_remote;
 #[cfg(feature = "desktop")]
 mod local_secret;
+mod secure_store;
+#[cfg(all(feature = "desktop", target_os = "macos"))]
+mod window_state;
 #[cfg(feature = "desktop")]
 pub mod mcp;
 pub mod resource_policy;
@@ -1615,8 +1618,16 @@ mod desktop {
                 read_climate_mode,
                 run_action
             ]))))
-            .run(context)
-            .expect("运行客户端失败");
+            .build(context)
+            .expect("运行客户端失败")
+            .run(|app, event| {
+                #[cfg(target_os = "macos")]
+                if let tauri::RunEvent::Reopen { .. } = event {
+                    crate::app_runtime::Runtime::show(app, "open");
+                }
+                #[cfg(not(target_os = "macos"))]
+                let _ = (app, event);
+            });
     }
 }
 #[cfg(feature = "desktop")]

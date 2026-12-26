@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "inputs": {
-    "cargoLock": "a5b4186a1c8896d9abec52aac34edf04a02ab92a2f0291168388940ba31984dd",
-    "packageLock": "f20643266bddd7ffcd47c47cbf0ea0fea924445ffdb136be48b3da70b5551ccb",
+    "cargoLock": "4203437aecd4444fecf4f4e295418a375213f36cd117a75d97bf4597691ada3a",
+    "packageLock": "14f2966cb93aa6f8c186383f91bfd02463d6143b1d5e54f1d3488bf8d2ee190d",
     "telemetryNuGetLock": "d537363af352d5cfbbc58c9cfc813e9be4b9edb482dfefe097250361a3966ed6",
     "platform": "x86_64-pc-windows-msvc"
   },
@@ -1222,6 +1222,24 @@
         {
           "path": "licenses/cargo/cipher-0.4.4/LICENSE-MIT",
           "sha256": "5c7bd92d1f096f12203dc1b601e3cb17484fa1b023e30b6b8edcc80e416237ec"
+        }
+      ]
+    },
+    {
+      "name": "cmake",
+      "version": "0.1.58",
+      "license": "MIT OR Apache-2.0",
+      "dependencyKind": "transitive",
+      "windowsMetadata": false,
+      "source": "https://crates.io/api/v1/crates/cmake/0.1.58/download",
+      "texts": [
+        {
+          "path": "licenses/cargo/cmake-0.1.58/LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "path": "licenses/cargo/cmake-0.1.58/LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
         }
       ]
     },
@@ -5391,6 +5409,38 @@
         "path": "licenses/sources/cargo/option-ext-0.2.0.crate",
         "sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
       }
+    },
+    {
+      "name": "opus",
+      "version": "0.4.0",
+      "license": "MIT/Apache-2.0",
+      "dependencyKind": "normal",
+      "windowsMetadata": false,
+      "source": "https://crates.io/api/v1/crates/opus/0.4.0/download",
+      "texts": [
+        {
+          "path": "licenses/cargo/opus-0.4.0/LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "path": "licenses/cargo/opus-0.4.0/LICENSE-MIT",
+          "sha256": "6b3b465fa69075348ee5ffc9ba6afa93402743a4a942a463404fac25257bd3ed"
+        }
+      ]
+    },
+    {
+      "name": "opusic-sys",
+      "version": "0.7.9",
+      "license": "BSD-3-Clause",
+      "dependencyKind": "transitive",
+      "windowsMetadata": false,
+      "source": "https://crates.io/api/v1/crates/opusic-sys/0.7.9/download",
+      "texts": [
+        {
+          "path": "licenses/cargo/opusic-sys-0.7.9/LICENSE",
+          "sha256": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551"
+        }
+      ]
     },
     {
       "name": "ordered-stream",
@@ -11403,7 +11453,7 @@
       "license": "MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": false,
+      "installed": true,
       "source": "https://registry.npmmirror.com/@esbuild/darwin-x64/-/darwin-x64-0.28.2.tgz",
       "texts": []
     },
@@ -11623,7 +11673,7 @@
       "license": "MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": true,
+      "installed": false,
       "source": "https://registry.npmmirror.com/@esbuild/win32-x64/-/win32-x64-0.28.2.tgz",
       "texts": [
         {
@@ -11733,7 +11783,7 @@
       "license": "MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": false,
+      "installed": true,
       "source": "https://registry.npmmirror.com/@rollup/rollup-darwin-x64/-/rollup-darwin-x64-4.65.0.tgz",
       "texts": []
     },
@@ -11953,7 +12003,7 @@
       "license": "MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": true,
+      "installed": false,
       "source": "https://registry.npmmirror.com/@rollup/rollup-win32-x64-gnu/-/rollup-win32-x64-gnu-4.65.0.tgz",
       "texts": [
         {
@@ -11971,7 +12021,7 @@
       "license": "MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": true,
+      "installed": false,
       "source": "https://registry.npmmirror.com/@rollup/rollup-win32-x64-msvc/-/rollup-win32-x64-msvc-4.65.0.tgz",
       "texts": [
         {
@@ -12044,7 +12094,7 @@
       "license": "Apache-2.0 OR MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": false,
+      "installed": true,
       "source": "https://registry.npmmirror.com/@tauri-apps/cli-darwin-x64/-/cli-darwin-x64-2.12.4.tgz",
       "texts": []
     },
@@ -12143,7 +12193,7 @@
       "license": "Apache-2.0 OR MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": true,
+      "installed": false,
       "source": "https://registry.npmmirror.com/@tauri-apps/cli-win32-x64-msvc/-/cli-win32-x64-msvc-2.12.4.tgz",
       "texts": [
         {
@@ -12415,9 +12465,14 @@
       "license": "MIT",
       "dependencyKind": "transitive",
       "optional": true,
-      "installed": false,
+      "installed": true,
       "source": "https://registry.npmmirror.com/fsevents/-/fsevents-2.3.3.tgz",
-      "texts": []
+      "texts": [
+        {
+          "path": "licenses/npm/fsevents-2.3.3/LICENSE",
+          "sha256": "2a8a5d6197bb97a018b8a190dd3ed853d750ca87c8e80c17aad41d6c6ff448e1"
+        }
+      ]
     },
     {
       "name": "magic-string",

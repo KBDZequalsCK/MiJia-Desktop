@@ -375,16 +375,47 @@ pub struct Control {
     last_audio_seen: Option<Instant>,
     previous_playback: Option<(Option<u8>, bool)>,
     record_cache: super::record_cache::Cache,
+    #[cfg(target_os = "macos")]
+    opus_pcm: Option<opus::Decoder>,
+    #[cfg(target_os = "macos")]
+    opus_mic: Option<opus::Encoder>,
+}
+#[cfg(target_os = "macos")]
+fn encode_error() -> AppError {
+    AppError::new("microphoneEncode", "本机麦克风音频编码失败。", false)
 }
 impl Control {
     pub(super) fn discard_preroll(&mut self) {
         self.record_cache.clear();
+    }
+    /// WebKit cannot decode Opus in the page, so live listening is served as PCM.
+    #[cfg(target_os = "macos")]
+    fn decode_opus(&mut self, packet: &[u8]) -> Option<Vec<u8>> {
+        let decoder = match self.opus_pcm.as_mut() {
+            Some(decoder) => decoder,
+            None => self
+                .opus_pcm
+                .insert(opus::Decoder::new(48_000, opus::Channels::Mono).ok()?),
+        };
+        let mut samples = vec![0i16; 5760];
+        let count = decoder.decode(packet, &mut samples, false).ok()?;
+        Some(
+            samples[..count]
+                .iter()
+                .flat_map(|sample| sample.to_le_bytes())
+                .collect(),
+        )
     }
     pub fn take_media_reset(&mut self) -> bool {
         if self.reset_media {
             self.last_audio = None;
             self.last_audio_seen = None;
             self.record_cache.clear();
+            #[cfg(target_os = "macos")]
+            {
+                self.opus_pcm = None;
+                self.opus_mic = None;
+            }
         }
         std::mem::take(&mut self.reset_media)
     }
@@ -520,6 +551,10 @@ impl Control {
             last_audio_seen: None,
             previous_playback: None,
             record_cache: Default::default(),
+            #[cfg(target_os = "macos")]
+            opus_pcm: None,
+            #[cfg(target_os = "macos")]
+            opus_mic: None,
         }
     }
     fn wait(
@@ -1165,6 +1200,17 @@ impl Control {
         if !self.talking {
             return Err(err("cameraTalkInactive", "通话尚未建立，音频未发送。"));
         }
+        // WebKit cannot encode Opus, so those platforms send PCM and it is
+        // encoded here with the same frame boundaries the camera expects.
+        #[cfg(target_os = "macos")]
+        let encoded_opus;
+        #[cfg(target_os = "macos")]
+        let packet = if let Some(pcm) = packet.strip_prefix(b"PCM1") {
+            encoded_opus = self.encode_microphone_opus(pcm)?;
+            encoded_opus.as_slice()
+        } else {
+            packet
+        };
         if packet.is_empty() || packet.len() > 1275 {
             return Err(AppError::invalid("麦克风音频包无效。"));
         }
@@ -1211,6 +1257,41 @@ impl Control {
             state: "audio-sent",
             ..Reply::default()
         })
+    }
+    /// WebKit cannot encode Opus in the page, so talk audio arrives as PCM16.
+    #[cfg(target_os = "macos")]
+    fn encode_microphone_opus(&mut self, pcm: &[u8]) -> Result<Vec<u8>> {
+        let format = super::profiles::media_for(&self.model, self.firmware.as_deref())
+            .and_then(|profile| profile.talk.as_ref())
+            .ok_or_else(|| AppError::invalid("对讲格式尚未核实。"))?;
+        if format.codec != "opus" || format.sample_rate != 16_000 {
+            return Err(AppError::invalid("此摄像机的麦克风编码尚未支持。"));
+        }
+        let samples: Vec<i16> = pcm
+            .chunks_exact(2)
+            .map(|bytes| i16::from_le_bytes([bytes[0], bytes[1]]))
+            .collect();
+        if samples.is_empty() {
+            return Err(AppError::invalid("麦克风音频为空。"));
+        }
+        let encoder = match self.opus_mic.as_mut() {
+            Some(encoder) => encoder,
+            None => {
+                let mut encoder =
+                    opus::Encoder::new(16_000, opus::Channels::Mono, opus::Application::Voip)
+                        .map_err(|_| encode_error())?;
+                // Voices at this rate keep the 4-8kHz band out of codec noise;
+                // 32kbps left audible sandy artifacts on the camera speaker.
+                let _ = encoder.set_bitrate(opus::Bitrate::Bits(64_000));
+                let _ = encoder.set_complexity(10);
+                let _ = encoder.set_signal(opus::Signal::Voice);
+                self.opus_mic.insert(encoder)
+            }
+        };
+        let mut out = vec![0u8; 4000];
+        let len = encoder.encode(&samples, &mut out).map_err(|_| encode_error())?;
+        out.truncate(len);
+        Ok(out)
     }
     pub fn media(
         &mut self,
@@ -1303,12 +1384,23 @@ impl Control {
         self.last_audio_seen = Some(Instant::now());
         if self.listen {
             use base64::Engine;
+            #[cfg(target_os = "macos")]
+            let (payload, codec, rate) = if format.name() == "opus" {
+                let Some(pcm) = self.decode_opus(payload) else {
+                    return Ok(());
+                };
+                (pcm, "pcm", 48_000u32)
+            } else {
+                (payload.to_vec(), format.name(), format.rate)
+            };
+            #[cfg(not(target_os = "macos"))]
+            let (payload, codec, rate) = (payload, format.name(), format.rate);
             let sent = tx.try_send(Event {
                 media_generation: self.stream_revision,
                 stream_revision: self.stream_revision,
                 data: Some(base64::engine::general_purpose::STANDARD.encode(payload)),
-                codec: Some(format.name()),
-                sample_rate: Some(format.rate),
+                codec: Some(codec),
+                sample_rate: Some(rate),
                 timestamp: Some(time),
                 ..Event::state("audio")
             });
@@ -1747,6 +1839,9 @@ mod tests {
         assert!(sound_result.try_recv().is_err());
         control.media(1032, 120, 0, packet, &events).unwrap();
         assert_eq!(sound_result.try_recv().unwrap().unwrap().state, "listening");
+        #[cfg(target_os = "macos")]
+        assert_eq!(read.try_recv().unwrap().codec, Some("pcm"));
+        #[cfg(not(target_os = "macos"))]
         assert_eq!(read.try_recv().unwrap().codec, Some("opus"));
         assert!(quality_result.try_recv().is_err());
         control.command_reply(&encoded(0x10a, "{\"code\":0}", &key).unwrap(), &key).unwrap();

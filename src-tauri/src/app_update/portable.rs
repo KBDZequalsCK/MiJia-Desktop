@@ -592,7 +592,8 @@ fn read_failure(cache: &Path) -> Option<String> {
  }
  #[test]
  fn preflight_rejects_damaged_or_conflicting_packages_before_shutdown() {
-    let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    // macOS exposes /var through a symlink; safe_directory rejects symlink ancestors.
+    let root = std::env::temp_dir().canonicalize().unwrap().join(uuid::Uuid::new_v4().to_string());
     fs::create_dir(&root).unwrap();
     let binary = root.join("mijia-desktop.exe");
     fs::write(&binary, b"old").unwrap();

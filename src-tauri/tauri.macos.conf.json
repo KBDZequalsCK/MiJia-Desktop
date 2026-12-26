@@ -1,4 +1,24 @@
 {
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "米家Desktop",
+        "width": 1120,
+        "height": 860,
+        "minWidth": 480,
+        "minHeight": 420,
+        "visible": false,
+        "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 18, "y": 14.25 },
+        "resizable": true,
+        "maximizable": true,
+        "center": true
+      }
+    ]
+  },
   "bundle": {
     "targets": ["app", "dmg"],
     "createUpdaterArtifacts": false,

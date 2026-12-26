@@ -37,7 +37,32 @@ function systemVideoPlayer(video:HTMLVideoElement,attach:(feed:(buffer:ArrayBuff
  }
  mpegts.LoggingControl.applyConfig({enableAll:false,enableDebug:false,enableInfo:false,enableWarn:false,enableError:false});
  const player=mpegts.createPlayer({type:'mpegts',isLive:live,hasAudio:false,hasVideo:true,url:'native-session'},{customLoader:IpcLoader,enableWorker:false,enableStashBuffer:false,lazyLoad:false,liveBufferLatencyChasing:live,liveBufferLatencyMaxLatency:2,liveBufferLatencyMinRemain:.5,autoCleanupSourceBuffer:true,autoCleanupMaxBackwardDuration:live?30:8,autoCleanupMinBackwardDuration:live?15:4});
- player.on(mpegts.Events.ERROR,error);player.attachMediaElement(video);player.load();return player;
+ player.on(mpegts.Events.ERROR,error);player.attachMediaElement(video);if(live)keepLiveDurationOpen(player);player.load();return player;
+}
+/** A live MSE element must not report ended at the newest buffered frame. */
+function keepLiveDurationOpen(player:mpegts.Player):void {
+ const engine=(player as unknown as {_player_engine?:{_mse_controller?:{_mediaSource?:MediaSource}}})._player_engine;
+ const mediaSource=engine?._mse_controller?._mediaSource;
+ if(!mediaSource)return;
+ const apply=(buffer:SourceBuffer)=>{
+  if(mediaSource.readyState!=='open'||buffer.updating)return false;
+  if(mediaSource.duration===Infinity)return true;
+  try{mediaSource.duration=Infinity;}
+  catch{
+   try{mediaSource.duration=1e9;}catch{return false;}
+  }
+  return true;
+ };
+ const watch=()=>{
+  const buffers=mediaSource.sourceBuffers;
+  for(let i=0;i<buffers.length;i++){
+   const buffer=buffers[i],update=()=>{if(apply(buffer))buffer.removeEventListener('updateend',update);};
+   buffer.addEventListener('updateend',update);
+   update();
+  }
+ };
+ if(mediaSource.readyState==='open')watch();
+ else mediaSource.addEventListener('sourceopen',watch,{once:true});
 }
 
 export const SYSTEM_FIRST_FRAME_MS=12000;
@@ -74,13 +99,15 @@ let generationSerial=0;
 
 /** A decoder switch only consumes packets already delivered to this lens. */
 export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFailure)=>void,live=true,capacityChanged?:(waiting:boolean)=>void,preview=false,
- preference:DecoderPreference={software:false},reportFailure?:(decoder:PlayerMode,stage:string)=>void,trace=new PlaybackTrace()):NativeVideoPlayer{
+ preference:DecoderPreference={software:false},reportFailure?:(decoder:PlayerMode,stage:string)=>void,trace=new PlaybackTrace(),holdPresentation?:()=>void):NativeVideoPlayer{
  owners.get(video)?.();
  let system:mpegts.Player|undefined,soft:import('./software-video').CompatVideo|undefined,push:((data:ArrayBuffer)=>void)|undefined;
  let mode:PlayerMode='system',generation=++generationSerial,playSerial=0;
  trace.enter(mode,generation);
  const enter=(next:PlayerMode)=>{mode=next;trace.enter(mode,generation);};
  let closed=false,hidden=false,wantsPlayback=video.autoplay,presented=false,received=false;
+ let resumeTimer:ReturnType<typeof setTimeout>|undefined,resumeAttempts=0;
+ const stopResume=()=>{if(resumeTimer!==undefined){clearTimeout(resumeTimer);resumeTimer=undefined;}resumeAttempts=0;};
  let timer:ReturnType<typeof setTimeout>|undefined,frame:number|undefined;
  let waitingForDecoder=false,needsKeyframe=false;
  let moveResumePending=false;
@@ -215,7 +242,7 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
   if(!isTauri()){fail(reason);return;}
   preference.software=true;enter('opening');
   const rate=video.playbackRate;wantsPlayback||=!video.paused;
-  stopWatching();clearSystem();
+  stopWatching();holdPresentation?.();clearSystem();
   try{video.removeAttribute('src');video.load();video.playbackRate=rate;}
   catch{/* A failed system surface must not prevent worker admission. */}
   await openSoftware();
@@ -227,7 +254,7 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
  };
  const destroy=()=>{
   if(closed)return;
-  closed=true;lifetime.abort();stopWatching();video.removeEventListener('error',failed);
+  closed=true;lifetime.abort();stopWatching();stopResume();video.removeEventListener('error',failed);
   clearSystem();if(soft)detachSurface(video,soft);soft=undefined;clearInput();
   if(owners.get(video)===destroy)owners.delete(video);
  };
@@ -264,9 +291,19 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
    if(mode!=='system')clearSystem();else watch();
   }
  }catch{void fallback();}
+ // Calling play() on an ended element restarts it at zero. Live video that
+ // reaches the buffered edge must wait or rejoin the newest buffered frame.
+ const leaveEnded=():void=>{
+  if(!live||mode!=='system'||!video.ended)return;
+  const view=mediaView(video),ranges=view.buffered;
+  if(!ranges.length)return;
+  const end=ranges.end(ranges.length-1);
+  if(end>0)video.currentTime=Math.max(0,end-.05);
+ };
  const play=async()=>{
   wantsPlayback=true;
   if(closed||mode==='opening'||mode==='keyframe'||mode==='failed')return;
+  leaveEnded();
   await playCurrent(mediaView(video));
  };
  const resumeAfterMove=()=>{
@@ -282,8 +319,35 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
  const setPresentationHidden=(value:boolean)=>{
   if(hidden===value)return;
   hidden=value;soft?.setPresentationHidden(value);
-  if(hidden)stopWatching();else{watch();arm();}
+  if(hidden){stopWatching();stopResume();}else{watch();arm();}
  };
- const pause=()=>{if(!closed){wantsPlayback=false;++playSerial;mediaView(video).pause();}};
+ const pause=()=>{if(!closed){wantsPlayback=false;stopResume();++playSerial;mediaView(video).pause();}};
+ // WebKit pauses a live element on its own when the audio session changes, for
+ // example while talk capture or sound output starts. Restore the requested
+ // playing state with a bounded retry while the session finishes switching.
+ const scheduleResume=(delay:number)=>{
+  if(closed||hidden||!wantsPlayback||resumeAttempts>=20||resumeTimer!==undefined||mode!=='system'&&mode!=='software')return;
+  resumeTimer=setTimeout(()=>{
+   resumeTimer=undefined;
+   if(closed||hidden||!wantsPlayback||mode!=='system'&&mode!=='software')return;
+   if(document.visibilityState!=='visible'||!video.isConnected)return;
+   if(!video.paused)return;
+   resumeAttempts++;
+   leaveEnded();
+   void playCurrent(mediaView(video)).then(()=>{
+    if(closed||hidden||!wantsPlayback)return;
+    if(video.paused)scheduleResume(250);
+   }).catch(()=>{
+    if(closed||hidden||!wantsPlayback)return;
+    if(video.paused)scheduleResume(250);
+   });
+  },delay);
+ };
+ const resumeInterrupted=()=>{
+  if(closed||hidden||!wantsPlayback||mode!=='system'&&mode!=='software')return;
+  if(document.visibilityState!=='visible'||!video.isConnected)return;
+  if(video.paused){resumeAttempts=0;scheduleResume(0);}
+ };
+ video.addEventListener('pause',resumeInterrupted,{signal:lifetime.signal});
  return {get waitingForDecoder(){return waitingForDecoder;},get canPresent(){return !closed&&(mode==='system'||mode==='software');},get awaitingFirstFrame(){return !presented&&mode!=='failed';},setPresentationHidden,resumeAfterMove,feed,play,pause,destroy};
 }

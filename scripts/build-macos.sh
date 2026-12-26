@@ -12,5 +12,17 @@ case "$(uname -m)" in
 esac
 xcrun --find clang >/dev/null
 npm run version:check
-npm run tauri -- build --ci --target "$cpu-apple-darwin" -- --locked
+node scripts/generate-macos-icon.mjs
+# Build outputs stay in the repository's ignored releases directory.
+export MIJIA_ARTIFACTS_ROOT="$PWD/releases"
+# A stable signature keeps the keychain authorizations that ad-hoc builds lose.
+identity="Mijia Desktop Local Signing"
+if security find-identity -v -p codesigning 2>/dev/null | grep -q "$identity"; then
+  echo "signing with local identity: $identity"
+  npm run tauri -- build --ci --target "$cpu-apple-darwin" \
+    --config "{\"bundle\":{\"macOS\":{\"signingIdentity\":\"$identity\"}}}" -- --locked
+else
+  echo "no local signing identity; run scripts/setup-macos-signing.sh first"
+  npm run tauri -- build --ci --target "$cpu-apple-darwin" -- --locked
+fi
 node scripts/package-artifacts.mjs "macos-$arch"

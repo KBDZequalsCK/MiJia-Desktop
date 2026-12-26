@@ -1,95 +1,73 @@
-<h1 align="center">Mijia Desktop · Xiaomi Home desktop client</h1>
+<h1 align="center">Mijia Desktop · macOS enhanced branch</h1>
 
-<p align="center">Control smart home devices by room, pin desktop widgets and watch multiple Xiaomi cameras on one screen.</p>
+<p align="center">Control Xiaomi Home devices by room, watch several cameras and talk to them on macOS.</p>
 
 <p align="center"><a href="README.md" lang="zh-CN">简体中文</a> · <strong>English</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ALittlePandaMan/mijia-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/ALittlePandaMan/mijia-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
+  <strong>This project is a personal branch based on <a href="https://github.com/ALittlePandaMan/mijia-desktop">ALittlePandaMan/mijia-desktop</a></strong>
 </p>
 
-<p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><strong>Download the app</strong></a> ·
-  <a href="https://mijia.panda626.site/en/">Website</a> ·
-  <a href="https://mijia.panda626.site/en/guide/">User guide</a> ·
-  <a href="https://mijia.panda626.site/en/download/">Platform downloads</a> ·
-  <a href="https://mijia.panda626.site/demo/">Live demo</a> ·
-  <a href="https://mijia.panda626.site/en/mcp/">MCP guide</a> ·
-  <a href="https://mijia.panda626.site/feedback/?lang=en">Feedback</a>
-</p>
+## About this project
 
-Mijia Desktop (米家桌面版) is an independent, open-source client for Xiaomi Home, also known as Mi Home. Scan the sign-in QR code with the mobile app to access the homes and devices on your Xiaomi account. The built-in Model Context Protocol (MCP) server also connects compatible AI assistants to your smart home.
+This is a personally maintained branch of [Mijia Desktop](https://github.com/ALittlePandaMan/mijia-desktop) that adds the desktop polish macOS needs. The original project is developed by ALittlePandaMan under the MIT license; this branch keeps all of its copyright and license notices, and its own changes are released under the MIT license as well.
 
-![Mijia Desktop home screen with a room selector and device control cards](docs/screenshots/home.webp)
+This branch is currently based on upstream `c59eb74` (before upstream released v0.1.10). Upstream later shipped 30 additional commits and its own v0.1.10 release, which differs from this branch's 0.1.10 and has not been merged; syncing upstream will be evaluated separately.
 
-## Download and get started
+Upstream targets Windows first, and treats macOS as experimental. This branch has one goal: make everyday use on macOS feel like a native app.
 
-Mijia Desktop supports **Windows 10 and 11 (x64)** and requires Microsoft Edge WebView2 Runtime. Get the installer or portable ZIP from GitHub. [Download the app](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
+### Changes from upstream
 
-- **Installer (`.exe`).** Run setup and confirm the administrator prompt once. Only x64 setup includes the telemetry service. On x64 systems with .NET Framework 4.7.2 or newer, setup registers the read-only telemetry service and fetches the PawnIO driver when needed. The app still installs on systems with an older framework and uses Windows user-mode APIs or AIDA64 shared memory when enabled. Setup can install WebView2 when needed.
-- **Portable (`.zip`).** Extract the entire archive and run `mijia-desktop.exe`. The app can use an installed telemetry service, or fall back to Windows user-mode APIs and AIDA64 shared memory when enabled.
-- **Windows ARM64 (experimental)** offers native setup and portable packages with matching updates. It excludes the x64 telemetry service and PawnIO.
-- **Linux (experimental)** provides x64 and ARM64 DEB and RPM packages. Install WebKitGTK 4.1 and enable Secret Service.
-- **macOS 12+ (experimental)** offers Intel and Apple Silicon DMG and app archives. The app uses an ad-hoc signature and is not notarized. Verify the source and SHA-256 before opening. If blocked, try opening once, then choose **System Settings → Privacy & Security → Open Anyway**.
+- **Native window chrome.** The window uses the system title bar overlay, so it gets macOS corner radii, shadows and the red/yellow/green buttons. The page no longer draws its own window buttons, title or icon, and the title bar height follows the system grid.
+- **App icon.** The macOS icon is generated again with the artwork at 82% of the canvas, centered, so it matches the visual size of system icons.
+- **Menu bar icon.** The status item uses a high-resolution template image and follows light and dark menu bars without looking blurry.
+- **Camera audio.** WebKit on macOS does not expose WebCodecs audio codecs, so listening uses Opus decoding in Rust and talk uses Opus encoding in Rust, on the system default input and output devices. Switching headphones applies immediately.
+- **Talk and the live picture.** First talk no longer replays about twenty seconds of history; the picture no longer freezes during a call; and the far end no longer hears a hoarse voice. Opening sound or talk no longer rebuilds the decoder, and the live picture stays in real time during a call.
+- **Credential storage.** App secrets live in a private file (mode 600) inside the app data directory, so a self-signed build stops asking for keychain access again and again.
+- **Simplified interface.** The sign-in page drops the illustration and heading and centers the QR code on a plain background; the home title bar no longer shows an icon or a name.
+- **Window size.** The default window is 1120×860, which fits Mac screens better; the size and position are remembered and restored on the next launch.
 
-Linux and macOS require manual updates. They omit desktop widgets, native Windows device notifications and the built-in FFmpeg software decoder. Some H.265 and nonstandard camera streams may not play. Choose a file listed on the latest release page.
+## Download and install
 
-After launching the app, scan the QR code with the Xiaomi Home mobile app, confirm sign-in, and choose a home. Available controls depend on the device model, firmware, and account permissions. [Platform support and data](docs/PLATFORMS.md) · [In-app updates](docs/APP_UPDATES.md) · [Device coverage](docs/DEVICE_COVERAGE.md)
+Release builds target macOS. The production build provides Intel (x64) and Apple Silicon (arm64) DMG files, each produced by running `bash scripts/build-macos.sh` on a Mac of that architecture.
 
-On restricted networks, open **Settings → Network (设置 → 网络)** to configure Xiaomi Home sign-in and cloud requests. **System (跟随系统)** and **Direct (直接连接)** take effect immediately. For **Custom proxy (自定义代理)**, enter an HTTP or HTTPS proxy address with a port, add a username and password if needed, and select **Save (保存)** next to the address. The app stores proxy credentials in the system credential manager. Switching away from the custom proxy clears its settings, so you’ll need to re-enter them to use it again. Local devices still connect directly. You can open Settings from the system tray before signing in.
+This branch is published at [KBDZequalsCK/MiJia-Desktop](https://github.com/KBDZequalsCK/MiJia-Desktop). Version 0.1.10 is built from upstream base `c59eb74` and locally signed and verified; it does not include the later commits of upstream's separate v0.1.10 release. The `.dmg` and app archive are generated into local `releases/macos-x64/` by `bash scripts/build-macos.sh` and are not committed.
+
+Open the app with **right click → Open** the first time: it is signed with a local certificate and is not notarized by Apple.
+
+## Build from source
+
+Requirements: Node.js, Rust 1.98.1 and the Xcode Command Line Tools.
+
+```bash
+npm ci
+npm run tauri -- dev          # development
+bash scripts/build-macos.sh   # build the .app and .dmg
+```
+
+Run `bash scripts/setup-macos-signing.sh` once before the first build to create the local code signing certificate. With a stable certificate macOS remembers keychain and app permissions; without one the build is signed ad hoc and the system asks again after every rebuild.
+
+Artifacts are written to `releases/` in the workspace; no build output stays in the source tree.
 
 ## Features
 
-- **Device control.** Browse homes and rooms, check readings and control supported devices from their cards. Drag cards to reorder them. Models with extra shortcuts or readings can use a larger card.
-- **Desktop widgets.** Pin device cards to the Windows desktop and configure the grid, spacing and layout separately for each monitor. [Desktop widgets guide](docs/DESKTOP_WIDGETS.md)
-- **Multi-camera monitoring.** View cameras from one or more homes together in full screen. Supported models also offer playback, two-way audio, snapshots and recording. If playback fails, open **Diagnostics (脱敏诊断)** and select **Copy JSON (复制 JSON)**. [Video playback and compatibility](docs/VIDEO_PLAYBACK.md)
-- **MCP integration.** Ask a compatible AI assistant to control devices, read sensors or run scenes. Xiaomi Home's cloud service matches devices and processes commands. [MCP setup](docs/MCP.md)
-- **Plugin store.** Find, install and manage independent plugins.
+Device management and scenes, room-based card control, multi-camera monitoring and playback, snapshots and recording, the plugin store and MCP access all come from upstream. For the full feature list, supported devices and plugin documentation, see the upstream repository:
 
-### Multi-camera view
+- [Device coverage](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/DEVICE_COVERAGE.md)
+- [Video playback and compatibility](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/VIDEO_PLAYBACK.md)
+- [Plugin development](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/PLUGIN_DEVELOPMENT.md)
+- [MCP](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/MCP.md)
 
-![Mijia Desktop monitor mode displaying four cameras in a two-by-two grid](docs/screenshots/monitor.webp)
+## Platform notes
 
-The screenshots use simulated devices and synthetic camera footage.
+- Windows desktop widgets, native Windows notifications and the bundled FFmpeg software decoder are not included.
+- Some H.265 and nonstandard camera streams may not play.
+- In-app updates are not available on macOS; replace the app manually.
 
-## Plugins
+## Feedback
 
-1. Open **Settings → Plugins → Store** (**设置 → 插件 → 商店**), then search for a plugin and install it. To install from a GitHub repository or release link, paste it into the search box and click **View plugin** (**查看插件**). To install a release ZIP, click **Local upload** (**本地上传**) and select `mijia-plugin.zip`.
-2. For a version outside the store catalog, review the requested permissions and enter the repository name or plugin ID shown. Enable the plugin under **Installed** (**已安装**). Click the gear button to configure it or manage versions.
+Open an issue in this repository and include the app version, the macOS version and redacted steps to reproduce. Report anything that also affects upstream in the [upstream repository](https://github.com/ALittlePandaMan/mijia-desktop/issues).
 
-Use the SDK and examples to build, package, and publish a plugin independently. Once the registry lists it, users can find it by name in the store. [Plugin development (Chinese)](docs/PLUGIN_DEVELOPMENT.md) · [Publishing and store listings (Chinese)](docs/PLUGIN_PUBLISHING.md)
+## License
 
-## Run from source
-
-[![Build status](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml)
-
-The client is built with Tauri 2, Rust and TypeScript. Install Git, Node.js, Rust and the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), then run the following commands.
-
-```bash
-git clone https://github.com/ALittlePandaMan/mijia-desktop.git
-cd mijia-desktop
-npm ci
-npm run tauri -- dev
-```
-
-To build the Windows x64 installer, use .NET SDK 10.0.404 and run `pwsh -File scripts/stage-windows-telemetry.ps1` to stage the telemetry service before applying `tauri.windows-x64.conf.json` as described in the [build guide](docs/RELEASING.md).
-
-## Feedback and license
-
-If a device displays incorrect information or a control fails, go to **Settings → About → Feedback (设置 → 关于 → 问题反馈)**. Select the device, describe the issue and attach up to three screenshots. Remove personal information from your text and images before selecting **Send feedback (点击反馈)** and **Confirm (确认反馈)**.
-
-The app includes redacted device specifications, readings and diagnostic details. Only administrators can see the original submission. Visit the [feedback page](https://mijia.panda626.site/feedback/?lang=en) to see reports and screenshots approved for publication and track their progress.
-
-Read the [changelog](CHANGELOG.md) or report an issue with the app version, operating system version and steps to reproduce. Remove personal information before posting. [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues)
-
-Mijia Desktop is a third-party project unaffiliated with Xiaomi. The original code is distributed under the [MIT license](LICENSE). Assets, fonts and dependencies retain their respective licenses. [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
-
-## Star history
-
-<a href="https://www.star-history.com/#ALittlePandaMan/mijia-desktop&amp;Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ALittlePandaMan/mijia-desktop&amp;type=Date&amp;theme=dark">
-    <img alt="GitHub stars over time" src="https://api.star-history.com/svg?repos=ALittlePandaMan/mijia-desktop&amp;type=Date">
-  </picture>
-</a>
+The original code is released under the [MIT license](LICENSE). Assets, fonts and dependencies keep their own licenses; see [third-party notices](docs/THIRD_PARTY_NOTICES.md). This project is not affiliated with Xiaomi.

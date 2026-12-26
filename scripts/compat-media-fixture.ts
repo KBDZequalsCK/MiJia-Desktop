@@ -177,7 +177,7 @@ const fixture={calls,controller,viewport,video,errors,seeks,get released(){retur
     passed=await wait(()=>player.liveFramePresented&&returns===1);
     if(!passed)return false;
     sendFrame(open.args,1,640,360,false,320,180);
-    passed=await wait(()=>Number(stage.querySelector<HTMLElement>('.camera-secondary-viewport')?.dataset.decodedFrames)>=2);
+    passed=await wait(()=>{const view=stage.querySelector<HTMLElement>('.camera-secondary-viewport');return view?.dataset.videoState==='playing'&&Number(view.dataset.videoWidth)>0;}) && player.liveFramePresented;
    }else if(!mini?.disabled||mini.getAttribute('aria-label')!=='小窗模式')return false;
    else if(failed){
     if(!await wait(()=>stage.dataset.videoState==='error'))return false;

@@ -1,97 +1,73 @@
-<h1 align="center">米家桌面版 · Mijia Desktop</h1>
+<h1 align="center">米家桌面版 · macOS 增强分支</h1>
 
-<p align="center">在 Windows 上按房间控制智能家居设备、固定桌面小组件，或同屏查看多路米家摄像头。</p>
+<p align="center">在 macOS 上按房间控制米家设备、查看多路摄像头，并对讲。</p>
 
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md" lang="en">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/ALittlePandaMan/mijia-desktop?style=for-the-badge&amp;label=release&amp;color=2563eb"></a>
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases"><img alt="累计下载量" src="https://img.shields.io/github/downloads/ALittlePandaMan/mijia-desktop/total?style=for-the-badge&amp;label=downloads&amp;color=0e7490"></a>
+  <strong>本项目基于 <a href="https://github.com/ALittlePandaMan/mijia-desktop">ALittlePandaMan/mijia-desktop</a> 二次开发</strong>
 </p>
 
-<p align="center">
-  <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/latest"><strong>下载桌面版</strong></a> ·
-  <a href="https://mijia.panda626.site/">官网</a> ·
-  <a href="https://mijia.panda626.site/guide/">使用指南</a> ·
-  <a href="https://mijia.panda626.site/download/">分平台下载</a> ·
-  <a href="https://mijia.panda626.site/demo/">在线演示</a> ·
-  <a href="https://mijia.panda626.site/mcp/">MCP 指南</a> ·
-  <a href="https://mijia.panda626.site/feedback/">问题反馈</a>
-</p>
+## 关于本项目
 
-米家 Desktop 是为 Xiaomi Home（Mi Home）用户开发的第三方开源米家客户端。用手机米家 App 扫码，就能在电脑上管理同一账号的家庭和设备，也可以通过内置的 MCP 服务连接 AI 助手。
+这是 [米家桌面版](https://github.com/ALittlePandaMan/mijia-desktop) 的个人维护分支，面向 macOS 使用场景补充原项目未覆盖的桌面适配。原始项目由 ALittlePandaMan 开发并采用 MIT 许可，本分支保留其全部版权与许可声明，修改部分同样以 MIT 发布。
 
-![米家 Desktop 首页，上方切换家庭与房间，下方查看和控制设备卡片](docs/screenshots/home.webp)
+本分支当前基于上游 `c59eb74`（上游发布 v0.1.10 前的主干）。上游随后单独发布了包含 30 个提交的 v0.1.10，内容和本分支的 0.1.10 不同，且尚未合并到本分支；上游同步将另行评估处理。
 
-## 下载与使用
+上游项目主要面向 Windows，macOS 属于实验支持。本分支的目标只有一个：让 macOS 上的日常使用体验接近原生应用。
 
-正式版主要支持 **Windows 10 和 11（x64）**，需要 Microsoft Edge WebView2 Runtime。请从 GitHub 下载对应的安装包。 [下载桌面版](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest)
+### 相对上游的改动
 
-- **安装版**（`.exe`）运行安装程序，确认一次管理员授权。仅 x64 安装版包含遥测服务。系统具备 .NET Framework 4.7.2 或更高版本时，安装程序注册只读遥测服务，并按需获取 PawnIO 驱动。系统运行时不足时，应用仍可安装，遥测使用 Windows 用户态接口或已开启的 AIDA64 共享内存。缺少 WebView2 时，安装程序会引导安装。
-- **便携版**（`.zip`）完整解压后运行 `mijia-desktop.exe`。可复用已安装的遥测服务，否则使用 Windows 用户态接口及已开启的 AIDA64 共享内存。
-- **Windows ARM64 实验版**提供原生安装包、便携版和同架构更新，不含 x64 遥测服务与 PawnIO。
-- **Linux 实验版**提供 x64 和 ARM64 的 DEB、RPM 包，需 WebKitGTK 4.1 和 Secret Service。
-- **macOS 12 及以上实验版**提供 Intel 与 Apple Silicon 的 DMG 和应用归档。应用采用临时签名，未经 Apple 公证。请先核对来源和 SHA-256，首次打开若被拦截，在**系统设置 → 隐私与安全性**中选择**仍要打开**。
+- **原生窗口外观**：使用系统标题栏 Overlay 模式，获得 macOS 原生圆角、阴影与红黄绿按钮，前端不再绘制窗口按钮、标题和图标；标题栏高度与按钮位置按系统栅格对齐。
+- **应用图标**：重新生成 macOS 图标，主体缩至画布 82% 并居中留白，与系统图标视觉尺寸一致。
+- **菜单栏图标**：改用高分辨率模板图（template image），随深色/浅色菜单栏自动着色，不再模糊。
+- **摄像头音频**：macOS 的 WebKit 不提供 WebCodecs 音频编解码，因此监听改为 Rust 侧 Opus 解码、对讲改为 Rust 侧 Opus 编码，沿用系统默认输入输出设备，切换耳机即时生效。
+- **对讲与通话画面**：修复首次开通话后画面倒放、通话中画面冻结和上行声音沙哑的问题；打开声音或通话不再重建解码器，通话期间保持实时画面。
+- **凭据存储**：macOS 版本把应用机密保存在应用数据目录的私有文件（权限 600），避免自签名构建反复触发钥匙串授权弹窗。
+- **界面精简**：登录页去掉装饰插画与标题文字，改为纯色背景居中扫码；主页标题栏不再显示图标与名称。
+- **窗口尺寸**：默认窗口改为 1120×860，更贴合 Mac 屏幕比例；退出后记住上次调整的大小和位置，下次启动恢复。
 
-Linux 和 macOS 需手动更新，暂不含桌面卡片、Windows 原生实时通知和内置 FFmpeg 软解回退，部分 H.265 或非常规摄像机流可能无法播放。可用安装包以最新正式版页面为准。
+## 下载与安装
 
-打开客户端后，用手机上的米家 App 扫码，确认登录并选择家庭。可用功能取决于设备型号、固件和账号权限。 [平台支持与数据说明](docs/PLATFORMS.md) · [应用内更新](docs/APP_UPDATES.md)
+发布包以 macOS 为准，正式构建提供 Intel（x64）与 Apple Silicon（arm64）两种 DMG，分别由对应架构的 Mac 运行 `bash scripts/build-macos.sh` 生成。
 
-[设备适配](docs/DEVICE_COVERAGE.md)
+本分支源码发布于 [KBDZequalsCK/MiJia-Desktop](https://github.com/KBDZequalsCK/MiJia-Desktop)。0.1.10 是基于上游 `c59eb74` 构建并本地签名验证的版本，未合并上游后续 v0.1.10 的提交；`.dmg` 与应用归档由 `bash scripts/build-macos.sh` 生成到本地 `releases/macos-x64/`，不纳入 Git 仓库。
 
-在受限网络中，打开 **设置 → 网络** 可配置米家登录和云端请求。选择 **跟随系统** 或 **直接连接** 即可生效。选择 **自定义代理** 时，填写包含端口的 HTTP 或 HTTPS 代理地址，按需填写用户名和密码，再点击地址右侧的 **保存**。代理凭据保存在系统凭据管理器中。切换到其他连接方式后，重新使用自定义代理需要再次填写。局域网设备仍直接连接。尚未登录时也可从系统托盘打开设置。
+首次打开需要**右键 → 打开**：应用使用本地自签名证书，未经 Apple 公证。
 
-## 核心功能
+## 从源码构建
 
-- **设备管理**可按家庭和房间查看设备、读数和详情，也可直接通过卡片控制设备。可拖动卡片调整顺序。支持额外快捷项或读数的型号可设为大卡片。
-- **米家桌面小组件**可以把常用设备卡片固定在 Windows 桌面。每台显示器都能独立设置栅格、留白和布局。[桌面卡片指南](docs/DESKTOP_WIDGETS.md)
-- **米家监控**可全屏查看当前家庭或多个家庭的摄像头。支持的型号还可回看、对讲、截图和录像。播放失败时，可打开 **脱敏诊断** 并点击 **复制 JSON**。[视频播放与兼容性](docs/VIDEO_PLAYBACK.md)
-- **米家 MCP 集成**通过 Model Context Protocol 让兼容的 AI 助手控制设备、查询读数或启动场景。设备匹配和操作由米家云端处理。[MCP 接入说明](docs/MCP.md)
-- **插件商店**可搜索、安装和管理独立插件。
-
-### 多路摄像机监控
-
-![米家 Desktop 监控模式，四路摄像机画面按两行两列排列](docs/screenshots/monitor.webp)
-
-截图使用模拟设备与合成监控画面。
-
-## 插件
-
-1. 打开 **设置 → 插件 → 商店**，按名称搜索插件并安装。也可以粘贴 GitHub 仓库或 Release 链接后点击 **查看插件**，或点击 **本地上传**，选择发行附件中的 `mijia-plugin.zip`。
-2. 未收录的版本会先展示所需权限，并提示输入仓库名或插件 ID。完成安装后，在 **已安装** 启用插件，点击齿轮配置插件或管理版本。
-
-开发者可以从 SDK 和示例开始，编写、打包并独立发布插件。插件通过目录审核收录后，用户可在商店按名称搜索。 [插件开发](docs/PLUGIN_DEVELOPMENT.md) · [发布与商店收录](docs/PLUGIN_PUBLISHING.md)
-
-## 从源码运行
-
-[![构建状态](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ALittlePandaMan/mijia-desktop/actions/workflows/ci.yml)
-
-米家 Windows 客户端基于 Tauri 2、Rust 和 TypeScript。安装 Git、Node.js、Rust 及 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)后，运行以下命令启动开发客户端。
+需要 Node.js、Rust 1.98.1、Xcode Command Line Tools。
 
 ```bash
-git clone https://github.com/ALittlePandaMan/mijia-desktop.git
-cd mijia-desktop
 npm ci
-npm run tauri -- dev
+npm run tauri -- dev          # 开发模式
+bash scripts/build-macos.sh   # 构建 .app 与 .dmg
 ```
 
-构建 Windows x64 安装包时，先用 .NET SDK 10.0.404 运行 `pwsh -File scripts/stage-windows-telemetry.ps1` 准备遥测服务，再按[发布维护](docs/RELEASING.md)叠加 `tauri.windows-x64.conf.json` 打包。
+首次构建前可运行一次 `bash scripts/setup-macos-signing.sh` 生成本地代码签名证书。使用稳定证书后，macOS 才能长期记住钥匙串与应用权限；没有证书时使用临时签名，重新打包后系统会再次询问权限。
 
-## 反馈与许可
+产物默认写入工作区的 `releases/` 目录，源码目录内不保留构建产物。
 
-遇到设备显示或控制问题时，打开 **设置 → 关于 → 问题反馈**，选择设备并描述问题。可添加最多三张截图。请先遮挡截图和描述中的个人信息，再点击 **点击反馈 → 确认反馈**。
+## 功能
 
-客户端会一并提交脱敏的设备规格、读数和异常诊断。原始反馈仅管理员可见。可在[官网问题反馈页](https://mijia.panda626.site/feedback/)查看经审核公开的内容、截图和处理进度。
+设备管理与场景、以房间为单位的卡片控制、多路摄像头监控与回看、截图与录像、插件商店、MCP 接入，均沿用上游实现。完整功能说明、设备适配列表与插件开发文档请参阅上游仓库：
 
-查看 [更新日志](CHANGELOG.md)，或在 [GitHub Issues](https://github.com/ALittlePandaMan/mijia-desktop/issues) 提交版本号、系统版本和脱敏后的复现步骤。
+- [设备适配](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/DEVICE_COVERAGE.md)
+- [视频播放与兼容性](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/VIDEO_PLAYBACK.md)
+- [插件开发](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/PLUGIN_DEVELOPMENT.md)
+- [MCP 接入](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/MCP.md)
 
-米家 Desktop 是独立第三方客户端，与小米或米家无隶属关系。原创代码采用 [MIT 许可](LICENSE)。第三方素材、字体及依赖遵循各自许可，详见 [第三方声明](docs/THIRD_PARTY_NOTICES.md)。
+## 平台说明
 
-## Star 趋势
+- 不提供 Windows 桌面卡片、Windows 原生通知与内置 FFmpeg 软解回退。
+- 部分 H.265 或非常规摄像机流可能无法播放。
+- 应用内更新在 macOS 上不可用，请手动替换应用。
 
-<a href="https://www.star-history.com/#ALittlePandaMan/mijia-desktop&amp;Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ALittlePandaMan/mijia-desktop&amp;type=Date&amp;theme=dark">
-    <img alt="GitHub Star 数量随时间的变化" src="https://api.star-history.com/svg?repos=ALittlePandaMan/mijia-desktop&amp;type=Date">
-  </picture>
-</a>
+## 反馈
+
+请在本仓库的 Issues 提交问题，并附上版本号、macOS 版本与脱敏后的复现步骤。属于上游通用问题的内容，也可以同步反馈到[上游仓库](https://github.com/ALittlePandaMan/mijia-desktop/issues)。
+
+## 许可
+
+原创代码采用 [MIT 许可](LICENSE)。第三方素材、字体及依赖遵循各自许可，详见[第三方声明](docs/THIRD_PARTY_NOTICES.md)。本项目与小米、米家无隶属关系。

@@ -1741,8 +1741,12 @@ impl Sessions {
                             stream.quality_keyframes = 0;
                         }
                         if stream.format.observe_change(codec, &payload) {
+                            // The camera re-sends its parameter sets when the talk
+                            // or audio lane opens. Deliver the new sets with the
+                            // next keyframe and keep the running decoder: a
+                            // revision bump would rebuild it and blank the live
+                            // picture for the length of a GOP.
                             stream.needs_keyframe = true;
-                            stream.revision_pending = true;
                             stream.quality_keyframes = 0;
                         }
                         if suppress_preview {
@@ -1764,7 +1768,7 @@ impl Sessions {
                             if stream.revision_pending {
                                 stream.revision = stream.revision.wrapping_add(1);
                             }
-                            stream.mux = ts::Mux::default();
+                            stream.mux.restart();
                             stream.needs_keyframe = false;
                             stream.revision_pending = false;
                         }

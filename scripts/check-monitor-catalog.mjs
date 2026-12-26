@@ -1528,7 +1528,7 @@ async function checkWindows(checks){
     const lens=document.querySelector('.camera-gallery-shell .camera-secondary-viewport'),video=lens?.querySelector('video');
     return {remaining:monitorFixture.detailPackets.length,
      detailReads:monitorFixture.calls.slice(monitorFixture.coldDetail).filter(call=>call.command==='read_camera').length,
-     lensState:lens?.dataset.videoState,display:lens?.checkVisibility(),decodedFrames:lens?.dataset.decodedFrames,
+     lensState:lens?.dataset.videoState,display:lens?.checkVisibility(),videoWidth:lens?.dataset.videoWidth,videoHeight:lens?.dataset.videoHeight,
      message:lens?.querySelector('[role=status]')?.textContent,
      canvas:!!lens?.querySelector('canvas'),state:video?.readyState,paused:video?.paused,time:video?.currentTime,
      dimensions:video?[video.videoWidth,video.videoHeight]:undefined,

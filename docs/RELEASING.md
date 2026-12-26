@@ -2,11 +2,11 @@
 
 ## 版本与检查
 
-Windows x64 为主平台，Windows ARM64、Linux 和 macOS 为实验平台。使用 `npm run version:set -- <SemVer>` 同步桌面和官网的清单、锁文件、Tauri 配置与 MCP 参考中的应用版本，再运行 `npm run version:check`。
+上游以 Windows x64 为主平台；本分支的发布以 macOS 为准，Windows ARM64 与 Linux 为上游实验平台。使用 `npm run version:set -- <SemVer>` 同步桌面和官网的清单、锁文件、Tauri 配置与 MCP 参考中的应用版本，再运行 `npm run version:check`。
 
 Build 工作流在推送 `main` 或提交面向 `main` 的 Pull Request 时运行，也可手动启动。它检查前端、Rust、离线浏览器、MCP 参考及分发文件。正式版额外检查签名包与原生启动。`development` 保留在本地，并在本地验证组件库。自动化使用模拟账号和设备传输。
 
-先在 `codex/release-0.1.9` 分支运行 Release，保持 `publish=false`，核对六组包和汇总清单。将通过验证的提交推送至 `main`，等待 CI 通过后在该提交创建 `v<版本>` 标签。标签必须与项目版本完全一致。后续正式版本使用新标签。
+先在 `codex/release-<版本>` 分支运行 Release，保持 `publish=false`，核对六组包和汇总清单。将通过验证的提交推送至 `main`，等待 CI 通过后在该提交创建 `v<版本>` 标签。标签必须与项目版本完全一致。后续正式版本使用新标签。
 
 ## 分发内容
 
@@ -40,6 +40,14 @@ node scripts/package-artifacts.mjs windows-x64
 ```
 
 Windows ARM64 先在 Ubuntu 24.04 运行 `MIJIA_MEDIA_ARCH=arm64 bash scripts/build-media-decoder-linux.sh`，脚本核对 llvm-mingw 20261215 的 SHA-256 后交叉编译。将解码器目录传至 Windows ARM64，以 `aarch64-pc-windows-msvc` 为目标构建，不运行遥测准备脚本，不叠加 x64 配置。六组产物就绪后运行 `node scripts/release-artifacts.mjs`。
+
+macOS 正式构建在本机执行，架构取自 `uname -m`：
+
+```bash
+PATH="$HOME/.cargo/bin:$PATH" bash scripts/build-macos.sh
+```
+
+脚本先运行 `npm run version:check`、重新生成 macOS 图标，再用本地证书 `Mijia Desktop Local Signing` 签名并打包 `.app`、`.dmg` 与应用归档，产物写入 `releases/macos-x64/` 或 `releases/macos-arm64/`。首次构建前运行一次 `bash scripts/setup-macos-signing.sh` 生成该证书；没有证书时退回临时签名，系统会在每次重建后重新询问权限。Intel 与 Apple Silicon 包必须分别在对应架构的 Mac 上构建。
 
 汇总和发布脚本还校验 `GITHUB_SHA`、标签及版本，应在相应发布环境运行。`TAURI_SIGNING_PRIVATE_KEY_PATH` 仅适用于独立 signer 命令，不能替代原生构建要求的私钥内容。
 

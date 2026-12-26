@@ -1,4 +1,5 @@
 .page-camera{background:var(--surface-page,#f7f7f7);color:var(--text-primary,#333)}
+.page-camera .device-page-header>.page-icon-button:focus-visible{outline:none}
 .camera-care-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:260px;padding:28px 16px;gap:22px;color:var(--text-secondary,#999);text-align:center}
 .camera-care-empty>.icon{width:90px;height:90px;flex:none}
 .camera-care-empty>p{margin:0;font-size:13px;line-height:20px;font-weight:500}

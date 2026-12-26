@@ -248,8 +248,8 @@ impl Store {
             .filter_map(|(id, slot)| Some((self.manifests.get(id)?, &slot.current)))
     }
 
-    fn secret(key: uuid::Uuid) -> Result<keyring::Entry> {
-        keyring::Entry::new("mijia.desktop.plugin.v2", &key.to_string()).map_err(|_| storage())
+    fn secret(key: uuid::Uuid) -> Result<crate::secure_store::Entry> {
+        crate::secure_store::Entry::new("mijia.desktop.plugin.v2", &key.to_string()).map_err(|_| storage())
     }
     // Record the handle before creating the OS credential. A crash at either side of
     // installing the new slot leaves enough information to collect the unused handle.
@@ -263,7 +263,7 @@ impl Store {
             let Some(key) = entry.file_name().to_str().and_then(|name| uuid::Uuid::parse_str(name).ok()) else { continue };
             if live.contains(&key) { continue; }
             if let Ok(secret) = Self::secret(key) {
-                if matches!(secret.delete_credential(), Ok(()) | Err(keyring::Error::NoEntry)) {
+                if matches!(secret.delete_credential(), Ok(()) | Err(crate::secure_store::Error::NoEntry)) {
                     let _ = fs::remove_file(entry.path());
                 }
             }

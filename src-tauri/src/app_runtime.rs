@@ -74,6 +74,8 @@ impl Runtime {
         #[cfg(windows)]
         crate::notifications::startup(app);
         tray(app).map_err(crate::app_settings::storage)?;
+        #[cfg(target_os = "macos")]
+        crate::window_state::install(app);
         tauri::async_runtime::spawn(async move {
             mcp.apply().await;
         });
@@ -475,6 +477,19 @@ fn tray(app: &tauri::AppHandle) -> tauri::Result<()> {
             } => Runtime::show(tray.app_handle(), "open"),
             _ => {}
         });
+    // macOS menu bar images must be sharp templates; the window icon is a raster
+    // square that looks blurred once the system shrinks it into the menu bar.
+    #[cfg(target_os = "macos")]
+    if let Ok(decoded) = image::load_from_memory(include_bytes!("../icons/tray-template.png")) {
+        let rgba = decoded.to_rgba8();
+        let (width, height) = rgba.dimensions();
+        builder = builder
+            .icon(tauri::image::Image::new_owned(rgba.into_raw(), width, height))
+            .icon_as_template(true);
+    } else if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }

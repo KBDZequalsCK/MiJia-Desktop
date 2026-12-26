@@ -26,6 +26,14 @@ impl Mux {
     pub fn set_playback(&mut self, playback: bool) {
         self.playback = playback;
     }
+    /// Re-arm the stream for a new encoder generation while keeping the
+    /// transport clock moving forward: the browser already buffered the old
+    /// timeline and a rewind makes its player replay seconds of old picture.
+    pub fn restart(&mut self) {
+        self.counter = [0; 3];
+        self.frames = 0;
+        self.last_time = None;
+    }
     fn packet(&mut self, pid: u16, start: bool, data: &[u8], pcr: Option<u64>, out: &mut Vec<u8>) {
         let index = if pid == 0 {
             0
@@ -175,6 +183,18 @@ mod tests {
         let pat = &data[..188];
         let offset = 5 + pat[4] as usize + 1;
         assert_eq!(crc(&pat[offset..offset + 16]), 0);
+    }
+    #[test]
+    fn a_restarted_stream_keeps_the_transport_clock_forward() {
+        let mut mux = Mux::default();
+        mux.video(4, 1_000, &[0, 0, 0, 1, 0x65, 1], true).unwrap();
+        mux.video(4, 1_040, &[0, 0, 0, 1, 0x41, 1], false).unwrap();
+        let clock = mux.elapsed;
+        mux.restart();
+        // The camera restarts its own timestamps; the browser clock must not.
+        mux.video(4, 40, &[0, 0, 0, 1, 0x65, 1], true).unwrap();
+        assert!(mux.elapsed >= clock);
+        assert_eq!(mux.frames, 1);
     }
     #[test]
     fn refuses_unknown_or_non_annex_b() {

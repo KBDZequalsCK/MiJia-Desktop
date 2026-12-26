@@ -34,7 +34,7 @@ concurrency:
 jobs:
   refresh-after-release:
     name: Queue Pages refresh on main
-    if: github.event_name == 'release'
+    if: github.repository == 'ALittlePandaMan/mijia-desktop' && github.event_name == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -49,6 +49,7 @@ jobs:
     name: Build and check website
     # GITHUB_TOKEN publishes automated releases, which do not emit a workflow-triggering release event.
     if: |
+      github.repository == 'ALittlePandaMan/mijia-desktop' &&
       github.event_name != 'release' &&
       (github.event_name != 'workflow_run' ||
         (github.event.workflow_run.conclusion == 'success' &&
@@ -109,7 +110,7 @@ jobs:
 
   deploy:
     name: Publish GitHub Pages
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.repository == 'ALittlePandaMan/mijia-desktop' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -128,7 +129,7 @@ jobs:
 
   indexnow:
     name: Notify IndexNow after VPS sync
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.repository == 'ALittlePandaMan/mijia-desktop' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [build, deploy]
     continue-on-error: true
     runs-on: ubuntu-latest

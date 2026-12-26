@@ -2,9 +2,9 @@
 
 此文件由 `node scripts/generate-notices.mjs` 从当前 Cargo.lock、package-lock.json、Cargo metadata 及相同版本的本地软件包生成。声明许可表达式保持上游原样，不等同于许可证兼容性法律审计。机器可读清单、输入 SHA-256 和原文 SHA-256 见 [dependency-inventory.json](../licenses/dependency-inventory.json)。既有来源披露与许可选择见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。npm：103 个锁定软件包，其中 43 个与本地安装版本匹配。包含其他平台可选包及构建/测试工具，不表示全部进入 EXE。
+Rust：657 个第三方锁定软件包；Windows 目标 metadata 含 413 个。npm：103 个锁定软件包，其中 43 个与本地安装版本匹配。包含其他平台可选包及构建/测试工具，不表示全部进入 EXE。
 
-原文缺口：`blake2b_simd@0.5.11`、`jni@0.22.4`、`jni-macros@0.22.4`、`mijia-hardware-broker@0.1.0`、`mijia-plugin-contract@0.1.0`、`objc2-osa-kit@0.3.2`、`rustls-platform-verifier-android@0.2.0`、`winapi-i686-pc-windows-gnu@0.4.0`、`winapi-x86_64-pc-windows-gnu@0.4.0`。Windows MSVC 目标 metadata 中有 2 个包缺许可原文；本地已安装 npm 有 0 个包缺许可原文。另有 60 个未安装 npm 平台可选包仅记录声明。
+原文缺口：`blake2b_simd@0.5.11`、`jni@0.22.4`、`jni-macros@0.22.4`、`mijia-hardware-broker@0.1.0`、`mijia-plugin-contract@0.1.0`、`objc2-osa-kit@0.3.2`、`rustls-platform-verifier-android@0.2.0`、`winapi-i686-pc-windows-gnu@0.4.0`、`winapi-x86_64-pc-windows-gnu@0.4.0`。Windows MSVC 目标 metadata 中有 2 个包缺许可原文；本地已安装 npm 有 3 个包缺许可原文。另有 60 个未安装 npm 平台可选包仅记录声明。
 
 未安装的 npm 平台可选包仅记录 lockfile 的许可声明，明确标为“未安装”；没有从另一个包借用许可原文。脚本复制包根目录的 LICENSE/COPYING/COPYRIGHT/NOTICE 等文件及 license 目录；包内其他来源声明仍需在发布审查中核对。
 
@@ -86,6 +86,7 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | chacha20 | 0.9.1 | Apache-2.0 OR MIT | normal / 包含 | [LICENSE-APACHE](../licenses/cargo/chacha20-0.9.1/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/chacha20-0.9.1/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/chacha20/0.9.1/download) |
 | chrono | 0.4.45 | MIT OR Apache-2.0 | normal / 包含 | [LICENSE.txt](../licenses/cargo/chrono-0.4.45/LICENSE.txt)；[上游源码](https://crates.io/api/v1/crates/chrono/0.4.45/download) |
 | cipher | 0.4.4 | MIT OR Apache-2.0 | transitive / 包含 | [LICENSE-APACHE](../licenses/cargo/cipher-0.4.4/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/cipher-0.4.4/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/cipher/0.4.4/download) |
+| cmake | 0.1.58 | MIT OR Apache-2.0 | transitive / 不包含 | [LICENSE-APACHE](../licenses/cargo/cmake-0.1.58/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/cmake-0.1.58/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/cmake/0.1.58/download) |
 | combine | 4.6.9 | MIT | transitive / 不包含 | [LICENSE](../licenses/cargo/combine-4.6.9/LICENSE)；[上游源码](https://crates.io/api/v1/crates/combine/4.6.9/download) |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | transitive / 不包含 | [LICENSE-APACHE](../licenses/cargo/concurrent-queue-2.5.0/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/concurrent-queue-2.5.0/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/concurrent-queue/2.5.0/download) |
 | const-oid | 0.10.2 | Apache-2.0 OR MIT | transitive / 包含 | [LICENSE-APACHE](../licenses/cargo/const-oid-0.10.2/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/const-oid-0.10.2/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/const-oid/0.10.2/download) |
@@ -328,6 +329,8 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | transitive / 包含 | [LICENSE-APACHE](../licenses/cargo/once_cell-1.21.4/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/once_cell-1.21.4/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/once_cell/1.21.4/download) |
 | openssl-probe | 0.2.2 | MIT OR Apache-2.0 | transitive / 不包含 | [LICENSE-APACHE](../licenses/cargo/openssl-probe-0.2.2/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/openssl-probe-0.2.2/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/openssl-probe/0.2.2/download) |
 | option-ext | 0.2.0 | MPL-2.0 | transitive / 包含 | [LICENSE.txt](../licenses/cargo/option-ext-0.2.0/LICENSE.txt)；[上游源码](https://crates.io/api/v1/crates/option-ext/0.2.0/download)；[仓库源码归档](../licenses/sources/cargo/option-ext-0.2.0.crate) |
+| opus | 0.4.0 | MIT/Apache-2.0 | normal / 不包含 | [LICENSE-APACHE](../licenses/cargo/opus-0.4.0/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/opus-0.4.0/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/opus/0.4.0/download) |
+| opusic-sys | 0.7.9 | BSD-3-Clause | transitive / 不包含 | [LICENSE](../licenses/cargo/opusic-sys-0.7.9/LICENSE)；[上游源码](https://crates.io/api/v1/crates/opusic-sys/0.7.9/download) |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | transitive / 不包含 | [LICENSE-APACHE](../licenses/cargo/ordered-stream-0.2.0/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/ordered-stream-0.2.0/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/ordered-stream/0.2.0/download) |
 | os_info | 3.15.0 | MIT | transitive / 包含 | [LICENSE](../licenses/cargo/os_info-3.15.0/LICENSE)；[上游源码](https://crates.io/api/v1/crates/os_info/3.15.0/download) |
 | osakit | 0.3.1 | MIT OR Apache-2.0 | transitive / 不包含 | [LICENSE-APACHE](../licenses/cargo/osakit-0.3.1/LICENSE-APACHE)，[LICENSE-MIT](../licenses/cargo/osakit-0.3.1/LICENSE-MIT)；[上游源码](https://crates.io/api/v1/crates/osakit/0.3.1/download) |
@@ -680,7 +683,7 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | @esbuild/android-arm64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @esbuild/android-x64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @esbuild/darwin-arm64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
-| @esbuild/darwin-x64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
+| @esbuild/darwin-x64 | 0.28.2 | MIT | transitive / 已安装（可选） | 未取得原文 |
 | @esbuild/freebsd-arm64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @esbuild/freebsd-x64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @esbuild/linux-arm | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
@@ -700,7 +703,7 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | @esbuild/sunos-x64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @esbuild/win32-arm64 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @esbuild/win32-ia32 | 0.28.2 | MIT | transitive / 未安装（可选） | 未取得原文 |
-| @esbuild/win32-x64 | 0.28.2 | MIT | transitive / 已安装（可选） | [LICENSE.md](../licenses/npm/_esbuild_win32-x64-0.28.2/upstream/LICENSE.md) |
+| @esbuild/win32-x64 | 0.28.2 | MIT | transitive / 未安装（可选） | [LICENSE.md](../licenses/npm/_esbuild_win32-x64-0.28.2/upstream/LICENSE.md) |
 | @jridgewell/resolve-uri | 3.1.2 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/_jridgewell_resolve-uri-3.1.2/LICENSE) |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/_jridgewell_sourcemap-codec-1.6.0/LICENSE) |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/_jridgewell_trace-mapping-0.3.31/LICENSE) |
@@ -708,7 +711,7 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | @rollup/rollup-android-arm-eabi | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @rollup/rollup-android-arm64 | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @rollup/rollup-darwin-arm64 | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
-| @rollup/rollup-darwin-x64 | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
+| @rollup/rollup-darwin-x64 | 4.65.0 | MIT | transitive / 已安装（可选） | 未取得原文 |
 | @rollup/rollup-freebsd-arm64 | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @rollup/rollup-freebsd-x64 | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @rollup/rollup-linux-arm-gnueabihf | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
@@ -728,12 +731,12 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | @rollup/rollup-openharmony-arm64 | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @rollup/rollup-win32-arm64-msvc | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
 | @rollup/rollup-win32-ia32-msvc | 4.65.0 | MIT | transitive / 未安装（可选） | 未取得原文 |
-| @rollup/rollup-win32-x64-gnu | 4.65.0 | MIT | transitive / 已安装（可选） | [LICENSE.md](../licenses/npm/_rollup_rollup-win32-x64-gnu-4.65.0/upstream/LICENSE.md) |
-| @rollup/rollup-win32-x64-msvc | 4.65.0 | MIT | transitive / 已安装（可选） | [LICENSE.md](../licenses/npm/_rollup_rollup-win32-x64-msvc-4.65.0/upstream/LICENSE.md) |
+| @rollup/rollup-win32-x64-gnu | 4.65.0 | MIT | transitive / 未安装（可选） | [LICENSE.md](../licenses/npm/_rollup_rollup-win32-x64-gnu-4.65.0/upstream/LICENSE.md) |
+| @rollup/rollup-win32-x64-msvc | 4.65.0 | MIT | transitive / 未安装（可选） | [LICENSE.md](../licenses/npm/_rollup_rollup-win32-x64-msvc-4.65.0/upstream/LICENSE.md) |
 | @tauri-apps/api | 2.12.4 | Apache-2.0 OR MIT | direct-runtime / 已安装 | [LICENSE-APACHE-2.0](../licenses/npm/_tauri-apps_api-2.12.4/LICENSE-APACHE-2.0)，[LICENSE-MIT](../licenses/npm/_tauri-apps_api-2.12.4/LICENSE-MIT)，[LICENSE.spdx](../licenses/npm/_tauri-apps_api-2.12.4/LICENSE.spdx) |
 | @tauri-apps/cli | 2.12.4 | Apache-2.0 OR MIT | direct-development / 已安装 | [LICENSE-APACHE-2.0](../licenses/npm/_tauri-apps_cli-2.12.4/LICENSE-APACHE-2.0)，[LICENSE-MIT](../licenses/npm/_tauri-apps_cli-2.12.4/LICENSE-MIT) |
 | @tauri-apps/cli-darwin-arm64 | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
-| @tauri-apps/cli-darwin-x64 | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
+| @tauri-apps/cli-darwin-x64 | 2.12.4 | Apache-2.0 OR MIT | transitive / 已安装（可选） | 未取得原文 |
 | @tauri-apps/cli-linux-arm-gnueabihf | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
 | @tauri-apps/cli-linux-arm64-gnu | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
 | @tauri-apps/cli-linux-arm64-musl | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
@@ -742,7 +745,7 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | @tauri-apps/cli-linux-x64-musl | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
 | @tauri-apps/cli-win32-arm64-msvc | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
 | @tauri-apps/cli-win32-ia32-msvc | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | 未取得原文 |
-| @tauri-apps/cli-win32-x64-msvc | 2.12.4 | Apache-2.0 OR MIT | transitive / 已安装（可选） | [LICENSE-MIT](../licenses/npm/_tauri-apps_cli-win32-x64-msvc-2.12.4/upstream/LICENSE-MIT)，[LICENSE-APACHE-2.0](../licenses/npm/_tauri-apps_cli-win32-x64-msvc-2.12.4/upstream/LICENSE-APACHE-2.0) |
+| @tauri-apps/cli-win32-x64-msvc | 2.12.4 | Apache-2.0 OR MIT | transitive / 未安装（可选） | [LICENSE-MIT](../licenses/npm/_tauri-apps_cli-win32-x64-msvc-2.12.4/upstream/LICENSE-MIT)，[LICENSE-APACHE-2.0](../licenses/npm/_tauri-apps_cli-win32-x64-msvc-2.12.4/upstream/LICENSE-APACHE-2.0) |
 | @types/chai | 5.2.3 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/_types_chai-5.2.3/LICENSE) |
 | @types/deep-eql | 4.0.2 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/_types_deep-eql-4.0.2/LICENSE) |
 | @types/estree | 1.0.9 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/_types_estree-1.0.9/LICENSE) |
@@ -758,7 +761,7 @@ Rust：654 个第三方锁定软件包；Windows 目标 metadata 含 413 个。n
 | events | 3.3.0 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/events-3.3.0/LICENSE) |
 | expect-type | 1.4.0 | Apache-2.0 | transitive / 已安装 | [LICENSE](../licenses/npm/expect-type-1.4.0/LICENSE) |
 | fdir | 6.5.0 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/fdir-6.5.0/LICENSE) |
-| fsevents | 2.3.3 | MIT | transitive / 未安装（可选） | 未取得原文 |
+| fsevents | 2.3.3 | MIT | transitive / 已安装（可选） | [LICENSE](../licenses/npm/fsevents-2.3.3/LICENSE) |
 | magic-string | 1.4.4 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/magic-string-1.4.4/LICENSE) |
 | mpegts.js | 1.8.2 | Apache-2.0 | direct-runtime / 已安装 | [LICENSE](../licenses/npm/mpegts.js-1.8.2/LICENSE) |
 | nanoid | 3.3.20 | MIT | transitive / 已安装 | [LICENSE](../licenses/npm/nanoid-3.3.20/LICENSE) |

@@ -19,6 +19,7 @@ fn user_agent(sid: &str, device_id: &str) -> String {
 }
 
 const CREDENTIAL_SERVICE: &str = "io.mijiadesktop.client.session.v1";
+#[cfg_attr(debug_assertions, allow(dead_code))]
 const CREDENTIAL_ACCOUNT: &str = "active";
 const AUTH_RESPONSE_LIMIT: usize = 1_000_000;
 const QR_IMAGE_LIMIT: usize = 2_000_000;
@@ -89,7 +90,7 @@ pub fn validate_region(region: &str) -> Result<()> {
 /// The application store uses a fixed target in the current operating-system user's secure store.
 /// Verification stores have a separate, UUID-qualified target and cannot select it.
 pub struct CredentialStore {
-    entry: keyring::Entry,
+    entry: crate::secure_store::Entry,
 }
 impl CredentialStore {
     pub(crate) fn production() -> Result<Self> {
@@ -100,26 +101,14 @@ impl CredentialStore {
     }
     fn open(service: &str) -> Result<Self> {
         Ok(Self {
-            entry: keyring::Entry::new(service, CREDENTIAL_ACCOUNT)
+            entry: crate::secure_store::Entry::new(service, CREDENTIAL_ACCOUNT)
                 .map_err(|_| AppError::new("credentialStore", "无法打开 系统凭据存储。", false))?,
         })
     }
-    pub fn load(&self) -> Result<Option<Credentials>> {
+    fn read(&self) -> Result<Option<Zeroizing<String>>> {
         match self.entry.get_password() {
-            Ok(raw) => {
-                let raw = Zeroizing::new(raw);
-                let parsed = serde_json::from_str::<Credentials>(&raw);
-                let credentials = parsed.map_err(|_| {
-                    AppError::new(
-                        "credentialStore",
-                        "保存的会话损坏，请退出登录后重新扫码。",
-                        false,
-                    )
-                })?;
-                credentials.validate()?;
-                Ok(Some(credentials))
-            }
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Ok(raw) => Ok(Some(Zeroizing::new(raw))),
+            Err(crate::secure_store::Error::NoEntry) => Ok(None),
             Err(_) => Err(AppError::new(
                 "credentialStore",
                 "读取 系统凭据存储失败。",
@@ -127,23 +116,44 @@ impl CredentialStore {
             )),
         }
     }
+    fn write(&self, raw: &str) -> Result<()> {
+        self.entry
+            .set_password(raw)
+            .map_err(|_| AppError::new("credentialStore", "保存会话到 系统凭据存储失败。", false))
+    }
+    fn remove(&self) -> Result<()> {
+        match self.entry.delete_credential() {
+            Ok(()) | Err(crate::secure_store::Error::NoEntry) => Ok(()),
+            Err(_) => Err(AppError::new(
+                "credentialStore",
+                "删除保存的会话失败，请重试退出登录。",
+                true,
+            )),
+        }
+    }
+    pub fn load(&self) -> Result<Option<Credentials>> {
+        let Some(raw) = self.read()? else {
+            return Ok(None);
+        };
+        let parsed = serde_json::from_str::<Credentials>(&raw);
+        let credentials = parsed.map_err(|_| {
+            AppError::new(
+                "credentialStore",
+                "保存的会话损坏，请退出登录后重新扫码。",
+                false,
+            )
+        })?;
+        credentials.validate()?;
+        Ok(Some(credentials))
+    }
     pub fn save(&self, credentials: &Credentials) -> Result<()> {
         credentials.validate()?;
         let raw =
             Zeroizing::new(serde_json::to_string(credentials).map_err(|_| AppError::protocol())?);
-        self.entry
-            .set_password(&raw)
-            .map_err(|_| AppError::new("credentialStore", "保存会话到 系统凭据存储失败。", false))
+        self.write(&raw)
     }
     pub fn delete(&self) -> Result<()> {
-        match self.entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(_) => Err(AppError::new(
-                "credentialStore",
-                "删除 Windows 保存的会话失败，请重试退出登录。",
-                true,
-            )),
-        }
+        self.remove()
     }
 }
 pub fn load() -> Result<Option<Credentials>> {

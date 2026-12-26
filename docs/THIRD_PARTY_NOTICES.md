@@ -33,7 +33,7 @@ MCHOSE HUB 插件标识使用 M HUB 1.0.0 自带的 `resources/icon.ico` 中原�
 
 ## 依赖
 
-项目使用官方 Rust MCP SDK（rmcp，Apache-2.0）、Tauri 自启与单实例插件，以及 Axum、rustls、image 等依赖。MCP 仅提供本机连接，已移除局域网服务器及证书生成依赖。相应版本及许可原文随依赖清单更新。视频优先使用系统播放路径，失败时使用随包的最小 FFmpeg 9.0.2 动态库（LGPL-2.1-or-later），不启用 GPL、nonfree 或网络协议。对应源码、许可、构建命令和哈希在 media-decoder 目录中提供；本项目未修改 FFmpeg 源码。详见 [VIDEO_PLAYBACK.md](VIDEO_PLAYBACK.md)。
+项目使用官方 Rust MCP SDK（rmcp，Apache-2.0）、Tauri 自启与单实例插件，以及 Axum、rustls、image 等依赖。MCP 仅提供本机连接，已移除局域网服务器及证书生成依赖。相应版本及许可原文随依赖清单更新。Windows 包优先使用系统播放路径，失败时使用随包的最小 FFmpeg 9.0.2 动态库（LGPL-2.1-or-later），不启用 GPL、nonfree 或网络协议；对应源码、许可、构建命令和哈希在 media-decoder 目录中提供，本项目未修改 FFmpeg 源码。macOS 分支不包含该 FFmpeg 组件，仅使用 WebKit 系统播放路径，摄像机监听与对讲使用 Rust `opus`（MIT/Apache-2.0）及 `opusic-sys`（BSD-3-Clause，内含 Opus）编解码，许可原文见依赖清单。详见 [VIDEO_PLAYBACK.md](VIDEO_PLAYBACK.md)。
 
 锁定依赖清单、许可原文和声明见 [DEPENDENCY_LICENSES.md](DEPENDENCY_LICENSES.md) 与 `licenses/`。许可证表达式来自对应版本，不同平台可选依赖也在清单中披露。MPL-2.0 单一许可依赖的同版本原始源码归档保存在 `licenses/sources/cargo/`，未修改这些第三方源码。更新依赖后应同步许可和来源记录。
 

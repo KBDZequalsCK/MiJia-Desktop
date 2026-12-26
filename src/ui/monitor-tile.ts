@@ -387,7 +387,7 @@ export class Tile {
  update(row:MonitorRow):void {
   if(this.resourcePaused)return;
   if(this.disposed||row.revision<this.revision)return;
-  if(row.revision>this.revision){++this.actionEpoch;this.busy=false;this.qualityWriting=false;this.pendingQuality=undefined;this.recording=false;this.hideQuality();this.disposePlayer();this.page.dispose();this.revision=row.revision;this.quality=row.preferredQuality??'sd';this.failed=false;delete this.root.dataset.decoderFailed;this.root.dataset.decodedFrames='0';}
+  if(row.revision>this.revision){++this.actionEpoch;this.busy=false;this.qualityWriting=false;this.pendingQuality=undefined;this.recording=false;this.hideQuality();this.disposePlayer();this.page.dispose();this.revision=row.revision;this.quality=row.preferredQuality??'sd';this.failed=false;delete this.root.dataset.decoderFailed;}
   if(row.qualities)this.qualities=row.qualities;if(row.features){this.features=row.features;this.page.applyFeatures(row.features);}
   this.updateLabels();this.root.dataset.revision=String(row.revision);this.root.dataset.state=row.state;
   if(row.timings)this.root.dataset.startupTimings=JSON.stringify(row.timings);
@@ -421,15 +421,14 @@ export class Tile {
      (this.secondView||!this.page.liveFramePresented))this.status('connecting');
   this.updateButtons();
  }
- private onFrame({lensId,count}:CameraFrameNotice):void{
+ private onFrame({lensId}:CameraFrameNotice):void{
   if(this.disposed||this.failed||this.resourcePaused)return;
   if(lensId!==this.page.primaryLensId){
-   if(this.secondView){this.secondView.root.dataset.decodedFrames=String(count);this.updateSecondaryFrame();}
+   if(this.secondView)this.updateSecondaryFrame();
    else if(!this.page.primaryFramePresented)this.state.hidden=true;
    return;
   }
   if(this.actions.mini&&this.miniLensLabelId!==lensId)this.updateLabels();
-  this.root.dataset.decodedFrames=String(count);
   this.paintPrimaryFrame();
  }
  private updateSecondaryFrame():void{

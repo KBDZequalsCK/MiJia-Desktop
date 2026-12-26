@@ -202,7 +202,7 @@ describe('camera microphone cancellation without real capture',()=>{
   const track=Object.assign(new EventTarget(),{stop:vi.fn(),readyState:'live'}),stream={getTracks:()=>[track],getAudioTracks:()=>[track]};
   vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:async()=>stream}});
   const node=()=>({connect:vi.fn(),disconnect:vi.fn(),onaudioprocess:null});
-  vi.stubGlobal('AudioContext',class extends EventTarget{state='running';resume=async()=>{};close=async()=>{};createMediaStreamSource=node;createScriptProcessor=node;destination={};});
+  vi.stubGlobal('AudioContext',class extends EventTarget{state='running';resume=async()=>{};close=async()=>{};createMediaStreamSource=node;createScriptProcessor=node;createMediaStreamDestination=()=>({connect:vi.fn(),disconnect:vi.fn()});destination={};});
   const audio=new CameraAudio();await audio.startMicrophone(16000,send,failed);
   for(let n=0;n<3;n++)output({byteLength:1,copyTo:bytes=>bytes.fill(n)});
   expect(send).toHaveBeenCalledOnce();first.resolve();await vi.waitFor(()=>expect(send).toHaveBeenCalledTimes(3));

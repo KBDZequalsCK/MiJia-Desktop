@@ -13,7 +13,6 @@ function qrIcon():SVGSVGElement {
 }
 export function loginPage(p:LoginPageProps):HTMLElement {
   const root=element('main','login-screen account-login');
-  const art=element('aside','account-art');art.setAttribute('aria-hidden','true');
   const content=element('section','account-layout');
   const card=element('section','account-login-content');card.setAttribute('aria-label','扫码登录');
   const qr=element('div','account-qr',element('h2','','扫码登录'));
@@ -29,5 +28,5 @@ export function loginPage(p:LoginPageProps):HTMLElement {
   }
   if(p.qrState==='ready'||p.qrState==='loading')qr.append(button('取消登录','account-cancel',p.cancelQr));
   card.append(qr);
-  content.append(card);root.append(art,content);return root;
+  content.append(card);root.append(content);return root;
 }

@@ -93,8 +93,8 @@ pub trait SecretStore: Send + Sync {
 }
 pub struct SystemStore;
 impl SystemStore {
-    fn entry(scope: &str) -> Result<keyring::Entry> {
-        keyring::Entry::new("io.mijiadesktop.client.cloud-assistant.v1", scope)
+    fn entry(scope: &str) -> Result<crate::secure_store::Entry> {
+        crate::secure_store::Entry::new("io.mijiadesktop.client.cloud-assistant.v1", scope)
             .map_err(|_| error("assistantCredentialStore"))
     }
 }
@@ -107,7 +107,7 @@ impl SecretStore for SystemStore {
                     .map(Some)
                     .map_err(|_| error("assistantCredentialStore"))
             }
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(crate::secure_store::Error::NoEntry) => Ok(None),
             Err(_) => Err(error("assistantCredentialStore")),
         }
     }
@@ -120,7 +120,7 @@ impl SecretStore for SystemStore {
     }
     fn delete(&self, scope: &str) -> Result<()> {
         match Self::entry(scope)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Ok(()) | Err(crate::secure_store::Error::NoEntry) => Ok(()),
             Err(_) => Err(error("assistantCredentialStore")),
         }
     }

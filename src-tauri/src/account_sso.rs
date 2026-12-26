@@ -28,15 +28,15 @@ pub trait Store:Send+Sync {
 }
 pub struct SystemStore;
 impl SystemStore {
-    fn entry(scope:&str,kind:&str)->Result<keyring::Entry>{
+    fn entry(scope:&str,kind:&str)->Result<crate::secure_store::Entry>{
         if !["account","sid-mijia","sid-oauth2.0","assistant-opt-out"].contains(&kind){return Err(failure())}
-        keyring::Entry::new(&format!("io.mijiadesktop.client.sso.{kind}.v1"),scope).map_err(|_|failure())
+        crate::secure_store::Entry::new(&format!("io.mijiadesktop.client.sso.{kind}.v1"),scope).map_err(|_|failure())
     }
 }
 impl Store for SystemStore {
-    fn read(&self,scope:&str,kind:&str)->Result<Option<Zeroizing<String>>>{match Self::entry(scope,kind)?.get_password(){Ok(s)=>Ok(Some(Zeroizing::new(s))),Err(keyring::Error::NoEntry)=>Ok(None),Err(_)=>Err(failure())}}
+    fn read(&self,scope:&str,kind:&str)->Result<Option<Zeroizing<String>>>{match Self::entry(scope,kind)?.get_password(){Ok(s)=>Ok(Some(Zeroizing::new(s))),Err(crate::secure_store::Error::NoEntry)=>Ok(None),Err(_)=>Err(failure())}}
     fn write(&self,scope:&str,kind:&str,value:&str)->Result<()>{Self::entry(scope,kind)?.set_password(value).map_err(|_|failure())}
-    fn delete(&self,scope:&str,kind:&str)->Result<()>{match Self::entry(scope,kind)?.delete_credential(){Ok(())|Err(keyring::Error::NoEntry)=>Ok(()),Err(_)=>Err(failure())}}
+    fn delete(&self,scope:&str,kind:&str)->Result<()>{match Self::entry(scope,kind)?.delete_credential(){Ok(())|Err(crate::secure_store::Error::NoEntry)=>Ok(()),Err(_)=>Err(failure())}}
 }
 #[derive(Default)]
 pub struct MemoryStore(std::sync::Mutex<HashMap<(String,String),Zeroizing<String>>>);

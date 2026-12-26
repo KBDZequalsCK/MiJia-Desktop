@@ -48,8 +48,13 @@ export function mountDesktopFrame(native:DesktopWindow,title='米家'):HTMLEleme
   window.addEventListener('pagehide',()=>{disposed=true;lifetime.abort();unlisten?.();},{once:true});
   document.body.classList.add('desktop-framed');
   const bar=element('header','desktop-titlebar');
-  const appIcon=element('img','icon');appIcon.src=appIconUrl;appIcon.alt='';appIcon.draggable=false;appIcon.dataset.iconName='desktop:app';appIcon.dataset.iconSource='project-brand';
-  const drag=element('div','desktop-title-drag',appIcon,element('span','',title));
+  // macOS keeps the system traffic lights; the other platforms draw captions here.
+  const nativeCaptions=import.meta.env.TAURI_ENV_PLATFORM==='macos';
+  const drag=element('div','desktop-title-drag');
+  if(!nativeCaptions){
+    const appIcon=element('img','icon');appIcon.src=appIconUrl;appIcon.alt='';appIcon.draggable=false;appIcon.dataset.iconName='desktop:app';appIcon.dataset.iconSource='project-brand';
+    drag.append(appIcon,element('span','',title));
+  }
   const actions=element('div','desktop-window-actions');
   const monitorActions=element('div','desktop-monitor-actions');
   const exit=element('button','desktop-monitor-action','退出监控');exit.type='button';exit.addEventListener('click',()=>window.dispatchEvent(new Event('monitor-exit')));
@@ -76,11 +81,16 @@ export function mountDesktopFrame(native:DesktopWindow,title='米家'):HTMLEleme
     button.type='button';button.setAttribute('aria-label',label);button.setAttribute('aria-description',label);
     button.addEventListener('click',()=>run(operation));actions.append(button);return button;
   };
-  control('最小化','minimize',()=>native.minimize());
-  const maximize=control('最大化','maximize',()=>native.toggleMaximize());
-  control('关闭窗口','close',()=>native.close()).classList.add('desktop-window-close');
+  if(nativeCaptions)document.body.classList.add('desktop-framed-native-captions');
+  let maximize:HTMLButtonElement|undefined;
+  if(!nativeCaptions){
+    control('最小化','minimize',()=>native.minimize());
+    maximize=control('最大化','maximize',()=>native.toggleMaximize());
+    control('关闭窗口','close',()=>native.close()).classList.add('desktop-window-close');
+  }
   const update=async()=>{
     if(native.isMinimized)window.dispatchEvent(new CustomEvent('desktop-window-state',{detail:{minimized:await native.isMinimized()}}));
+    if(!maximize)return;
     const maximized=await native.isMaximized();
     if(disposed)return;
     maximize.replaceChildren(captionIcon(maximized?'restore':'maximize'));

@@ -100,18 +100,15 @@ trait Vault {
 
 struct SystemVault;
 impl SystemVault {
-    fn entry(id: &str) -> Result<keyring::Entry> {
+    fn entry(id: &str) -> Result<crate::secure_store::Entry> {
         let key = uuid::Uuid::parse_str(id).map_err(|_| auth_error())?;
-        keyring::Entry::new("io.mijiadesktop.client.proxy.v1", &key.to_string())
+        crate::secure_store::Entry::new("io.mijiadesktop.client.proxy.v1", &key.to_string())
             .map_err(|_| auth_error())
     }
 }
 impl Vault for SystemVault {
     fn read(&self, id: &str) -> Result<Zeroizing<Vec<u8>>> {
-        Self::entry(id)?
-            .get_secret()
-            .map(Zeroizing::new)
-            .map_err(|_| auth_error())
+        Self::entry(id)?.get_secret().map_err(|_| auth_error())
     }
     fn write(&self, id: &str, bytes: &[u8]) -> Result<()> {
         Self::entry(id)?.set_secret(bytes).map_err(|_| auth_error())

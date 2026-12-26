@@ -24,7 +24,7 @@ const deduplicatedReads=new Set(['list_homes','account_profile','device_panel','
 let lifecycleBound=false;
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) {
-    throw { kind: 'desktop_required', message: '请在 Windows 桌面客户端中使用。浏览器预览无法连接小米云。', retryable: false } satisfies AppError;
+    throw { kind: 'desktop_required', message: '请在桌面客户端中使用。浏览器预览无法连接小米云。', retryable: false } satisfies AppError;
   }
   if(!lifecycleBound){lifecycleBound=true;window.addEventListener('pagehide',()=>{reads.reset();accountReads.reset();},{once:true});}
   // Debug-only global guard shared by every HMR module instance. UI tests must

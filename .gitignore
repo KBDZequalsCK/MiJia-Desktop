@@ -1,6 +1,7 @@
 node_modules/
 dist/
 artifacts/
+releases/
 release-assets/
 src-tauri/target/
 src-tauri/gen/
@@ -33,3 +34,4 @@ app-settings-v1.json
 /src-tauri/telemetry-service/bin/
 /src-tauri/telemetry-service/obj/
 /src-tauri/telemetry-payload/
+.workbuddy/

@@ -113,7 +113,7 @@ export class CameraLensPlayer {
   this.clearDecoder();this.revision=-1;this.hasFrame=false;this.warned=false;
   this.lastRecordingPoint={};
   this.stats={count:0,width:0,height:0};
-  this.viewport.dataset.decodedFrames='0';delete this.viewport.dataset.videoWidth;delete this.viewport.dataset.videoHeight;
+  delete this.viewport.dataset.videoWidth;delete this.viewport.dataset.videoHeight;
   if(stoppedMessage)this.show('stopped',stoppedMessage);
   else this.show('waiting-frame','等待画面…');
  }
@@ -178,7 +178,6 @@ export class CameraLensPlayer {
    this.hasFrame=true;this.warned=false;
    this.lastRecordingPoint=this.clock.at(mediaView(this.video).currentTime);
    this.stats={count:this.stats.count+1,width:mediaView(this.video).videoWidth,height:mediaView(this.video).videoHeight};
-   this.viewport.dataset.decodedFrames=String(this.stats.count);
    this.viewport.dataset.videoWidth=String(this.stats.width);this.viewport.dataset.videoHeight=String(this.stats.height);
    if(this.stats.width>0&&this.stats.height>0)this.viewport.style.aspectRatio=`${this.stats.width}/${this.stats.height}`;
    if(this.viewport.dataset.videoState!=='playing')this.show('playing');
