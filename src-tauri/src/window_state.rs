@@ -2,8 +2,11 @@
 use crate::app_settings;
 use serde::{Deserialize, Serialize};
 use std::{
-    sync::Mutex,
-    time::{Duration, Instant},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::Duration,
 };
 use tauri::{Manager, PhysicalPosition, PhysicalSize};
 
@@ -21,6 +24,24 @@ fn path() -> Option<std::path::PathBuf> {
         .map(|directory| directory.join("window-geometry.json"))
 }
 
+fn save(window: &tauri::WebviewWindow) {
+    let (Ok(size), Ok(position)) = (window.inner_size(), window.outer_position()) else {
+        return;
+    };
+    if size.width == 0 || size.height == 0 {
+        return;
+    }
+    let state = Geometry {
+        width: size.width,
+        height: size.height,
+        x: position.x,
+        y: position.y,
+    };
+    if let (Some(path), Ok(text)) = (path(), serde_json::to_string(&state)) {
+        let _ = app_settings::atomic_write(&path, text.as_bytes());
+    }
+}
+
 pub(crate) fn install(app: &tauri::AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -36,34 +57,25 @@ pub(crate) fn install(app: &tauri::AppHandle) {
         let _ = window.set_position(PhysicalPosition::new(state.x, state.y));
     }
     let target = window.clone();
-    // Resizing fires continuously; one write per gesture is enough.
-    let saved = Mutex::new(Instant::now() - Duration::from_secs(5));
+    let pending = Arc::new(AtomicBool::new(false));
     window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+            save(&target);
+            return;
+        }
         if !matches!(
             event,
             tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_)
-        ) {
+        ) || pending.swap(true, Ordering::AcqRel)
+        {
             return;
         }
-        let Ok(mut last) = saved.lock() else { return };
-        if last.elapsed() < Duration::from_millis(700) {
-            return;
-        }
-        *last = Instant::now();
-        let (Ok(size), Ok(position)) = (target.inner_size(), target.outer_position()) else {
-            return;
-        };
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-        let state = Geometry {
-            width: size.width,
-            height: size.height,
-            x: position.x,
-            y: position.y,
-        };
-        if let (Some(path), Ok(text)) = (path(), serde_json::to_string(&state)) {
-            let _ = app_settings::atomic_write(&path, text.as_bytes());
-        }
+        let target = target.clone();
+        let pending = pending.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(700)).await;
+            pending.store(false, Ordering::Release);
+            save(&target);
+        });
     });
 }

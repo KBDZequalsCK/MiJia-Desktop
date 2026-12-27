@@ -230,7 +230,7 @@ pub enum Operation {
     Live,
     #[serde(skip)]
     Microphone {
-        packet: Vec<u8>,
+        packets: Vec<Vec<u8>>,
     },
 }
 fn normal_speed() -> u32 {
@@ -352,6 +352,7 @@ pub struct Control {
     clips: Vec<rdt::Clip>,
     live_controls: LiveControls,
     talking: bool,
+    talk_socket_active: bool,
     awaiting_speaker: bool,
     talk_uncertain: bool,
     talk_revision: u64,
@@ -530,6 +531,7 @@ impl Control {
             index_error: None,
             clips: vec![],
             talking: false,
+            talk_socket_active: false,
             talk_revision: 0,
             last_mic: Instant::now(),
             mic_packets: 0,
@@ -956,8 +958,8 @@ impl Control {
                     self.playback_active = false;
                     continue;
                 }
-                Operation::Microphone { packet } if caps.talk => {
-                    self.send_microphone(c, key, &packet)
+                Operation::Microphone { packets } if caps.talk => {
+                    self.send_microphone(c, key, &packets)
                 }
                 _ => Err(err(
                     "cameraFeatureUnsupported",
@@ -973,6 +975,10 @@ impl Control {
                     listen.start_after = None;
                 }
             }
+        }
+        if self.talking != self.talk_socket_active {
+            c.set_talk_active(self.talking)?;
+            self.talk_socket_active = self.talking;
         }
         Ok(())
     }
@@ -1195,8 +1201,22 @@ impl Control {
         &mut self,
         c: &mut super::session::Connection,
         key: &[u8; 32],
-        packet: &[u8],
+        packets: &[Vec<u8>],
     ) -> Result<Reply> {
+        for packet in packets {
+            self.send_microphone_packet(c, key, packet)?;
+        }
+        Ok(Reply {
+            state: "audio-sent",
+            ..Reply::default()
+        })
+    }
+    fn send_microphone_packet(
+        &mut self,
+        c: &mut super::session::Connection,
+        key: &[u8; 32],
+        packet: &[u8],
+    ) -> Result<()> {
         if !self.talking {
             return Err(err("cameraTalkInactive", "通话尚未建立，音频未发送。"));
         }
@@ -1253,10 +1273,7 @@ impl Control {
         data.extend(encrypted);
         c.send_microphone(&data)?;
         self.last_mic = Instant::now();
-        Ok(Reply {
-            state: "audio-sent",
-            ..Reply::default()
-        })
+        Ok(())
     }
     /// WebKit cannot encode Opus in the page, so talk audio arrives as PCM16.
     #[cfg(target_os = "macos")]
@@ -2083,7 +2100,7 @@ mod tests {
             let mut c = Control::new(rx, model.into());
             c.talking = true;
             let (mut connection, peer) = local();
-            c.send_microphone(&mut connection, &[0; 32], &[1, 2, 3])
+            c.send_microphone(&mut connection, &[0; 32], &[vec![1, 2, 3]])
                 .unwrap();
             let mut wire = [0; 2048];
             let n = peer.recv(&mut wire).unwrap();
@@ -2317,7 +2334,7 @@ mod tests {
         let mut controls = Control::new(rx, "chuangmi.camera.81ac1".into());
         let (mut connection, peer) = local();
         assert!(controls
-            .send_microphone(&mut connection, &[0; 32], &[1, 2, 3])
+            .send_microphone(&mut connection, &[0; 32], &[vec![1, 2, 3]])
             .is_err());
         let (reply, mut result) = tokio::sync::oneshot::channel();
         controls.wait(0x107, "talking", reply, 8);
@@ -2326,7 +2343,7 @@ mod tests {
         assert_eq!(result.try_recv().unwrap().unwrap().talk_revision, Some(1));
         assert_eq!(controls.talk_revision(), 1);
         controls
-            .send_microphone(&mut connection, &[0; 32], &[1, 2, 3])
+            .send_microphone(&mut connection, &[0; 32], &[vec![1, 2, 3]])
             .unwrap();
         let mut b = [0u8; 2048];
         let n = peer.recv(&mut b).unwrap();
@@ -2334,13 +2351,32 @@ mod tests {
         assert_eq!(u32::from_le_bytes(b[16..20].try_into().unwrap()), 1032);
         assert_eq!(crypt(&b[52..n], &[0; 32], &b[44..52]).unwrap(), [1, 2, 3]);
         assert!(controls
-            .send_microphone(&mut connection, &[0; 32], &[0; 1276])
+            .send_microphone(&mut connection, &[0; 32], &[vec![0; 1276]])
             .is_err());
         controls.talking = false;
         let (reply, mut result) = tokio::sync::oneshot::channel();
         controls.wait(0x107, "talking", reply, 8);
         controls.command_reply(&accepted, &[0; 32]).unwrap();
         assert_eq!(result.try_recv().unwrap().unwrap().talk_revision, Some(2));
+    }
+    #[test]
+    fn microphone_batch_sends_frames_in_order_with_one_reply() {
+        let (_, rx) = std::sync::mpsc::sync_channel(4);
+        let mut controls = Control::new(rx, "chuangmi.camera.81ac1".into());
+        controls.talking = true;
+        let (mut connection, peer) = local();
+        let packets = vec![vec![1; 160], vec![2; 160], vec![3; 160]];
+        let reply = controls
+            .send_microphone(&mut connection, &[0; 32], &packets)
+            .unwrap();
+        assert_eq!(reply.state, "audio-sent");
+        for expected in packets {
+            let mut b = [0u8; 2048];
+            let n = peer.recv(&mut b).unwrap();
+            assert_eq!(u32::from_le_bytes(b[16..20].try_into().unwrap()), 1032);
+            assert_eq!(crypt(&b[52..n], &[0; 32], &b[44..52]).unwrap(), expected);
+        }
+        assert_eq!(controls.audio_sequence, 3);
     }
     #[test]
     fn quality_requires_the_correct_explicit_acknowledgement() {

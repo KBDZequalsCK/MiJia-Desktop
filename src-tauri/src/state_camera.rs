@@ -500,7 +500,7 @@ impl AppState {
         generation: u64,
         did: String,
         session_id: String,
-        packet: String,
+        packets: Vec<String>,
     ) -> Result<()> {
         use base64::Engine;
         let (_, device) = self.device(&home_id, generation, &did).await?;
@@ -508,19 +508,24 @@ impl AppState {
         if !crate::camera::media_control::device_features(&device).talk {
             return Err(AppError::invalid("此设备没有可用的对讲发送权限或协议。"));
         }
-        if packet.len() > 1700 {
-            return Err(AppError::invalid("麦克风音频包过大。"));
-        }
-        let packet = base64::engine::general_purpose::STANDARD
-            .decode(packet)
-            .map_err(|_| AppError::invalid("麦克风音频包无效。"))?;
+        let packets = packets
+            .into_iter()
+            .map(|packet| {
+                if packet.len() > 1700 {
+                    return Err(AppError::invalid("麦克风音频包过大。"));
+                }
+                base64::engine::general_purpose::STANDARD
+                    .decode(packet)
+                    .map_err(|_| AppError::invalid("麦克风音频包无效。"))
+            })
+            .collect::<Result<Vec<_>>>()?;
         self.cameras
             .command(
                 &home_id,
                 generation,
                 &did,
                 &session_id,
-                crate::camera::media_control::Operation::Microphone { packet },
+                crate::camera::media_control::Operation::Microphone { packets },
                 None,
             )
             .await

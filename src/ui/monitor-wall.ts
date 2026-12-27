@@ -385,9 +385,9 @@ export class MonitorWall {
    label:this.context?.homeNames?`${device.name} · ${this.context.homeNames[this.context.memberHomes?.[device.did]??'']} · ${device.roomName||'未分配房间'}`:undefined,
    open:view=>{if(this.detail?.tile===tile)void this.closeDetail();else void this.openDetail(tile,view);},
    detailCommand:(revision,operation)=>{const d=this.detail;if(!d||d.tile!==tile||d.revision!==revision)throw Error('详情连接已关闭。');return this.connection.detailCommand(device.did,revision,d.leaseId,operation);},
-   microphone:(revision,packet):Promise<void>=>{
-    const d=this.detail;if(d&&d.tile===tile){if(d.revision!==revision)throw Error('对讲连接已关闭。');return this.connection.microphone(device.did,revision,d.leaseId,packet);}
-    return this.connection.microphone(device.did,revision,null,packet);
+   microphone:(revision,packets):Promise<void>=>{
+    const d=this.detail;if(d&&d.tile===tile){if(d.revision!==revision)throw Error('对讲连接已关闭。');return this.connection.microphone(device.did,revision,d.leaseId,packets);}
+    return this.connection.microphone(device.did,revision,null,packets);
    },
    beforeTalk:async()=>{await Promise.all([...this.tiles.values()].filter(other=>other!==tile).map(other=>other.page.stopTalk()));},
   });tile.root.dataset.monitorOrderId=device.did;this.tiles.set(device.did,tile);this.grid.append(tile.root);

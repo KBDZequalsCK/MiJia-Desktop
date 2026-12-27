@@ -49,7 +49,7 @@ export function mountDesktopFrame(native:DesktopWindow,title='米家'):HTMLEleme
   document.body.classList.add('desktop-framed');
   const bar=element('header','desktop-titlebar');
   // macOS keeps the system traffic lights; the other platforms draw captions here.
-  const nativeCaptions=import.meta.env.TAURI_ENV_PLATFORM==='macos';
+  const nativeCaptions=import.meta.env.TAURI_ENV_PLATFORM==='darwin';
   const drag=element('div','desktop-title-drag');
   if(!nativeCaptions){
     const appIcon=element('img','icon');appIcon.src=appIconUrl;appIcon.alt='';appIcon.draggable=false;appIcon.dataset.iconName='desktop:app';appIcon.dataset.iconSource='project-brand';

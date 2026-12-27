@@ -74,32 +74,37 @@ impl AppState {
         &self,
         target: crate::monitor::actions::Target,
         lease_id: Option<String>,
-        packet: String,
+        packets: Vec<String>,
     ) -> Result<()> {
         use base64::Engine;
         let (_, device) = self
             .monitor_device(&target)
             .await?;
-        if device.shared_read_only
-            || !crate::camera::media_control::device_features(&device).talk
-            || packet.len() > 1700
-        {
+        if device.shared_read_only || !crate::camera::media_control::device_features(&device).talk {
             return Err(AppError::invalid("此对讲请求无效。"));
         }
         let (stream, session) = match lease_id.as_deref() {
             Some(lease) => self.monitors.detail_route(&target, lease, None)?,
             None => self.monitors.route(&target)?,
         };
-        let packet = base64::engine::general_purpose::STANDARD
-            .decode(packet)
-            .map_err(|_| AppError::invalid("音频包无效。"))?;
+        let packets = packets
+            .into_iter()
+            .map(|packet| {
+                if packet.len() > 1700 {
+                    return Err(AppError::invalid("此对讲请求无效。"));
+                }
+                base64::engine::general_purpose::STANDARD
+                    .decode(packet)
+                    .map_err(|_| AppError::invalid("音频包无效。"))
+            })
+            .collect::<Result<Vec<_>>>()?;
         stream
             .command(
                 &target.home_id,
                 target.generation,
                 &target.did,
                 &session,
-                crate::camera::media_control::Operation::Microphone { packet },
+                crate::camera::media_control::Operation::Microphone { packets },
                 None,
             )
             .await?;

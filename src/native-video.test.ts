@@ -330,6 +330,17 @@ describe('live video first-frame fallback',()=>{
    expect(play).toHaveBeenCalledOnce();
   }finally{player.destroy();vi.unstubAllGlobals();}
  });
+ it('shares one bounded recovery path for browser interruptions',async()=>{
+  vi.stubGlobal('document',{visibilityState:'visible'});
+  const play=vi.fn().mockResolvedValue(undefined),source=Object.assign(video(),{isConnected:true,play});
+  const player=nativeVideoPlayer(source,vi.fn());
+  try{
+   Object.defineProperty(source,'paused',{value:true,configurable:true});
+   source.dispatchEvent(new Event('pause'));source.dispatchEvent(new Event('pause'));
+   await vi.advanceTimersByTimeAsync(0);expect(play).toHaveBeenCalledOnce();
+   player.pause();await vi.advanceTimersByTimeAsync(5000);expect(play).toHaveBeenCalledOnce();
+  }finally{player.destroy();}
+ });
 });
 
 describe('live lens recovery budget',()=>{

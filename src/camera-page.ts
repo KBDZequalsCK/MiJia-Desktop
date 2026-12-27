@@ -35,7 +35,7 @@ import {cameraConnectDots,cameraIcon,cameraTool as tool,cameraReplaySeek,cameraR
 import{isCloudDoorbell}from './doorbell';
 import type{AppError,Device,DeviceContext,DevicePanel,Property}from './types';
 import {CAMERA_READ_BATCH} from './camera-types';
-import type{CameraFeatures,CameraOperation,CameraClip,CameraPower,CameraAuxSnapshot,CameraEvent,CameraMediaEvidence,SavedCameraMedia}from './camera-types';
+import type{CameraFeatures,CameraOperation,CameraClip,CameraPower,CameraAuxSnapshot,CameraEvent,CameraMediaEvidence,SavedCameraMedia,CameraReply}from './camera-types';
 export type CameraSource=Pick<typeof api,'cameraFeatures'|'startCamera'|'stopCamera'|'readCamera'|'cameraCommand'|'cameraMicrophone'|'cameraScreenshot'|
  'cameraPower'|'changeCameraPower'|'cameraAuxiliary'|'changeCameraAuxiliary'|
  'cameraCare'|'cameraCareVideo'|'cameraCareThumbnail'|'saveCloudVideo'>&Partial<Pick<typeof api,'focusCameraView'|'returnCameraMini'>>&{monitor?:boolean;miniLens?:number;feedbackMonitor?:()=>{viewerId:string;revision:number}|undefined;reopenQuality?:()=>void};
@@ -87,7 +87,7 @@ export class CameraPlayer{
  private receiveRate=element('span','camera-receive-rate','0 KB/S');private nameBlock=element('div','camera-device-name',this.name,this.receiveRate);
  private viewport=element('div','camera-video-viewport');private overlay=element('div','camera-video-overlay');private dots=cameraConnectDots();
  private handoffFrame?:HTMLCanvasElement;
- private holdFrame?:HTMLCanvasElement;private talkResumeAt=0;
+ private holdFrame?:HTMLCanvasElement;
  private usedHandoff?:CameraCardHandoff;
  private lensDeck=element('div','camera-lens-deck');private secondary?:CameraLensPlayer;private selectedLens=0;private lensChoiceVersion=0;private lensPreferenceKey='';private monitorPresentation=false;
  private touchTools=playbackTools(this.lensDeck,()=>!this.monitorPresentation);
@@ -164,7 +164,7 @@ export class CameraPlayer{
  private auxiliaryOps=new PropertyOperations((key,value)=>this.auxiliaryRequest(key as 'alarm'|'light',value===true,false),(key,value)=>this.auxiliaryRequest(key as 'alarm'|'light',value===true,true),()=>this.updateAuxiliary());
  private get powerChanging(){return this.powerOps.pendingCount>0;}
  private qualityOps=new PropertyOperations((_key,value)=>this.submitQuality(String(value)),async()=>({outcome:'pending',message:'画质切换待确认'}),()=>{this.renderQuality();this.updateButtons();});
- private frameRequest?:number;private busy=false;private online=false;private stopping?:Promise<void>;private starting?:Promise<string>;private openingRequest?:string;private autoAttempted=false;private operation=false;private listening=false;private soundPending=false;private soundEpoch=0;private soundTask?:Promise<void>;private talking=false;private holdUntil=0;private holdClock=0;private liveClock=0;private resyncAt=0;private liveShot?:HTMLCanvasElement;private liveShotAt=0;private shotTimer?:ReturnType<typeof setTimeout>;private recording=false;private audio=new CameraAudio();private quality='auto';private mounted=false;
+ private frameRequest?:number;private busy=false;private online=false;private stopping?:Promise<void>;private starting?:Promise<string>;private openingRequest?:string;private autoAttempted=false;private operation=false;private listening=false;private soundPending=false;private soundEpoch=0;private soundTask?:Promise<void>;private soundCommand?:Promise<CameraReply|undefined>;private talking=false;private holdUntil=0;private holdClock=0;private liveClock=0;private resyncAt=0;private liveShot?:HTMLCanvasElement;private liveShotAt=0;private shotTimer?:ReturnType<typeof setTimeout>;private recording=false;private audio=new CameraAudio();private quality='auto';private mounted=false;
  constructor(private back:()=>void,private source:CameraSource,private failed:(issue?:AppError)=>void=()=>{}){
   this.viewport.tabIndex=0;this.viewport.setAttribute('aria-label','摄像机视频及播放工具');
   this.receiveRate.setAttribute('aria-description','当前视频会话的实际接收速率，双镜头合计，含音频和传输封装；不是带宽测速。');
@@ -384,7 +384,10 @@ export class CameraPlayer{
    this.releaseDecoder();this.clipOffset=offset;this.updateButtons();
    return;
   }
-  if(!this.secondary||this.cloudEvent){this.fail(message,issue);return;}
+  if(!this.secondary||this.cloudEvent){
+   this.streamFailure(issue??{kind:'videoFrameTimeout',message,retryable:true},this.browserView==='live');
+   return;
+  }
   this.attempt.fail(issue);this.diagnosticButton.hidden=!issue;
   this.primaryRecovery.interrupted(allowRecovery);
   this.primaryMediaKey=undefined;this.releaseDecoder();this.clearHandoffFrame(0);
@@ -757,7 +760,7 @@ export class CameraPlayer{
   this.primaryRecovery.newCycle(true);this.primaryRetryable=false;this.secondary?.recovery.newCycle(true);this.frames.reset();this.secondary?.reset();this.frameClock.reset();this.lastRecordingPoint={};this.mediaGate.reset();this.primaryMediaKey=undefined;this.replayBuffer.reset();this.recordingPending=0;if(this.replayTimer)clearInterval(this.replayTimer);this.replayTimer=undefined;
   this.qualityOps.reset();
   ++this.epoch;if(this.timer)clearTimeout(this.timer);this.timer=undefined;
-  ++this.soundEpoch;this.soundPending=false;this.soundTask=undefined;this.audio.dispose();++this.talkEpoch;this.talkPending=this.talkRequested=false;this.talkRevision=undefined;this.lastTalkStop=0;this.clipPaused=false;this.cloudEvent=undefined;mediaView(this.video).muted=true;this.cloudSequence.dispose();this.video.controls=false;this.talking=this.listening=false;this.video.removeEventListener('pause',this.resumeTalkVideo);this.setRecording(false);this.playbackRate=1;mediaView(this.video).playbackRate=1;this.renderRate();delete this.stage.dataset.playbackRate;this.renderSoundIcons();this.stage.dataset.audioFrames='0';delete this.stage.dataset.audioCodec;
+  ++this.soundEpoch;this.soundPending=false;this.soundTask=undefined;this.soundCommand=undefined;this.audio.dispose();++this.talkEpoch;this.talkPending=this.talkRequested=false;this.talkRevision=undefined;this.lastTalkStop=0;this.clipPaused=false;this.cloudEvent=undefined;mediaView(this.video).muted=true;this.cloudSequence.dispose();this.video.controls=false;this.talking=this.listening=false;this.setRecording(false);this.playbackRate=1;mediaView(this.video).playbackRate=1;this.renderRate();delete this.stage.dataset.playbackRate;this.renderSoundIcons();this.stage.dataset.audioFrames='0';delete this.stage.dataset.audioCodec;
   const session=this.session,context=this.context;this.session=undefined;this.sessionTutkVersion=undefined;this.liveControls=sessionControls();this.primaryLiveQuality=undefined;this.monitorFreshLenses=undefined;
   const request=this.openingRequest;this.openingRequest=undefined;
   if(context&&request&&!session)void this.source.stopCamera(context,request).catch(()=>{});
@@ -1221,18 +1224,18 @@ export class CameraPlayer{
   const task=this.changeSound(enabled);this.soundTask=task;void task.finally(()=>{if(this.soundTask===task)this.soundTask=undefined;});return task;
  }
  /** Talk keeps the camera speaker on so the audio lane stays active. */
- private async ensureTalkSound(current:()=>boolean):Promise<void>{
+ private async ensureTalkSound():Promise<void>{
   if(this.listening)return;
-  if(this.soundTask)await this.soundTask;
-  if(!current()||this.listening||this.soundTask||this.cloudEvent||this.clip||!this.features?.listen)return;
-  await this.runSound(true);
+  if(!this.soundTask&&!this.cloudEvent&&!this.clip&&this.features?.listen)void this.runSound(true);
+  const submitted=this.soundCommand;
+  if(submitted)await submitted;
  }
  private async changeSound(enabled=!this.listening):Promise<void>{
   if(!enabled&&(this.talking||this.talkPending))return;
   if(this.cloudEvent){if(mediaView(this.video).playbackRate!==1)return;mediaView(this.video).muted=!enabled;this.listening=enabled;this.renderSoundIcons();return;}
 
   const epoch=++this.soundEpoch,session=this.session,context=this.context,current=()=>epoch===this.soundEpoch&&session===this.session&&sameContext(context,this.context);
-  let requested=false;
+  let requested=false;let request:Promise<CameraReply|undefined>|undefined;
   this.soundPending=true;this.updateButtons();if(enabled)this.armLiveShot();
   try{
    const output=this.audio.listen(enabled).then(()=>{
@@ -1242,7 +1245,8 @@ export class CameraPlayer{
    // Audio and the acknowledgement arrive independently. Consume packets while
    // opening and confirm the UI only after the local output has accepted a frame.
    requested=true;
-   const [,result]=await Promise.all([output,this.command({kind:'listen',enabled},true,true,()=>current()&&this.soundPending)]);
+   request=this.command({kind:'listen',enabled},true,true,()=>current()&&this.soundPending);this.soundCommand=request;
+   const [,result]=await Promise.all([output,request]);
    if(!current())return;
    if(!result||result.state!==(enabled?'listening':'muted'))throw Error('声音切换未完成。');
    if(enabled){
@@ -1251,17 +1255,17 @@ export class CameraPlayer{
    }
   }
   catch(e){if(current()){this.audio.closeListening();this.listening=false;this.renderSoundIcons();this.showError(e);if(enabled&&requested)void this.command({kind:'listen',enabled:false},false,false,current);}}
-  finally{if(current()){this.soundPending=false;this.updateButtons();this.secondaryTools?.sync();}}
+  finally{if(this.soundCommand===request)this.soundCommand=undefined;if(current()){this.soundPending=false;this.updateButtons();this.secondaryTools?.sync();}}
  }
  async toggleTalk():Promise<void>{
   if(this.talking||this.talkPending){await this.endTalk();return;}if(this.talkButton.disabled||!this.context||!this.session||!this.features?.talkFormat)return;
   const context={...this.context},session=this.session,attempt=++this.talkEpoch,current=()=>attempt===this.talkEpoch&&sameContext(context,this.context)&&session===this.session;
   this.talkPending=true;this.operation=true;this.updateButtons();this.armLiveShot();
   try{
-   await this.audio.startMicrophone(this.features.talkFormat.sampleRate,packet=>current()&&this.talking?this.source.cameraMicrophone(context,session,packet):Promise.resolve(),message=>{if(current()){this.setMessage(message);void this.endTalk();}},this.features.talkFormat.codec,()=>{if(current())this.updateTalkActivity();},this.features.talkFormat.frameDurationMs);
+   await this.audio.startMicrophone(this.features.talkFormat.sampleRate,packets=>current()&&this.talking?this.source.cameraMicrophone(context,session,packets):Promise.resolve(),message=>{if(current()){this.setMessage(message);void this.endTalk();}},this.features.talkFormat.codec,()=>{if(current())this.updateTalkActivity();},this.features.talkFormat.frameDurationMs);
    if(!current())return;if(!this.audio.microphoneActive)throw Error('麦克风未能启动，请检查录音设备和权限。');
    // Talk requires the speaker to stay on; enable it before opening the talk channel.
-   void this.ensureTalkSound(current).catch(()=>{});
+   await this.ensureTalkSound();
    this.talkRequested=true;
    const reply=await this.command({kind:'talk',enabled:true},true,false,current);
    if(!current())return;
@@ -1272,7 +1276,6 @@ export class CameraPlayer{
    }
    this.talkRevision=reply.talkRevision;
    this.talking=true;
-   this.video.addEventListener('pause',this.resumeTalkVideo);
   }catch(error){
    if(current()){
     // Preserve local microphone permission errors. A rejected camera command
@@ -1283,26 +1286,18 @@ export class CameraPlayer{
   }
   finally{if(current()){this.talkPending=false;this.operation=false;this.updateButtons();}}
  }
- /** The camera can pause its video lane when talk opens; resume on that event only. */
- private resumeTalkVideo=():void=>{
-  if(!this.talking||this.clip||this.cloudEvent||!this.player)return;
-  const now=performance.now();
-  if(now<this.talkResumeAt)return;
-  this.talkResumeAt=now+1500;
-  void this.player.play().catch(()=>{});
- };
  private async endTalk():Promise<void>{
-  const requested=this.talkRequested;
+  const requested=this.talkRequested,recover=this.talking||requested;
   const attempt=++this.talkEpoch;
   if(this.talkPending)this.operation=false;
   this.talkPending=this.talkRequested=false;
   this.talkRevision=undefined;
-  this.audio.stopMicrophone();this.talking=false;this.video.removeEventListener('pause',this.resumeTalkVideo);
+  this.audio.stopMicrophone();this.talking=false;
   this.updateButtons();
   if(requested)await this.command({kind:'talk',enabled:false},false,false,()=>attempt===this.talkEpoch);
   // The camera pauses its video lane while talk is open and does not always
   // resume it, so recover the live picture instead of waiting for the user.
-  if(requested){
+  if(recover){
    const epoch=this.epoch;
    // The camera stops its video lane for the talk session and does not resume
    // it, so always take the live stream back once the call is closed.

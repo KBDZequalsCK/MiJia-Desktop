@@ -15,6 +15,8 @@ const AUDIO_RESUME_TIMEOUT=3000;
 const AUDIO_DECODE_FAILED='摄像机音轨解码失败。';
 const BUFFERED_AUDIO_LIMIT=26;
 const LIVE_AUDIO_LIMIT=.7;
+const MICROPHONE_BATCH=5;
+const MICROPHONE_QUEUE_LIMIT=50;
 
 function startAudioContext(context:AudioContext,signal:AbortSignal,message:string):Promise<void>{
  return new Promise((resolve,reject)=>{
@@ -173,7 +175,7 @@ export class CameraAudio{
   this.finishFirstOutput?.();
   played();
  }
- async startMicrophone(rate:number,send:(pcm:string)=>Promise<void>,failed:(message:string)=>void,codec='opus',activity?:(speaking:boolean)=>void,frameDurationMs?:number):Promise<void>{
+ async startMicrophone(rate:number,send:(packets:string[])=>Promise<void>,failed:(message:string)=>void,codec='opus',activity?:(speaking:boolean)=>void,frameDurationMs?:number):Promise<void>{
   this.stopMicrophone();const epoch=this.epoch;
   const duration=codec==='opus'&&frameDurationMs===40?40:20;
   const codecs=window as unknown as AudioCodecs,config={codec:'opus',sampleRate:rate,numberOfChannels:1,bitrate:64000,opus:{frameDuration:duration*1000}};
@@ -200,39 +202,38 @@ export class CameraAudio{
   this.source=context.createMediaStreamSource(stream);this.processor=context.createScriptProcessor(1024,1,1);let samples=0;
   if(activity)this.voice=new CameraVoiceActivity(speaking=>{if(epoch===this.epoch)activity(speaking);});
   context.addEventListener('statechange',()=>{if(epoch===this.epoch&&context.state!=='running')this.voice?.reset();},{signal});
-  // One packet per codec interval. The ScriptProcessor hands over 1024 samples
-  // at 48kHz (21.3ms), so frames arrive in a 1,1,2 beat; spacing the sends keeps
-  // the camera's jitter buffer from dropping or repeating packets.
+  let nextSend=0;
+  const interval=duration*MICROPHONE_BATCH;
   const drain=()=>{
-   if(this.sending||!this.microphoneQueue.length||epoch!==this.epoch)return;
+   if(this.sending||this.microphoneQueue.length<MICROPHONE_BATCH||epoch!==this.epoch)return;
    this.sending=true;
    void(async()=>{
-    let next=0;
     try{
-     while(epoch===this.epoch&&this.microphoneQueue.length){
-      // One queued frame keeps the codec interval; a backlog means an
-      // acknowledgement was slow, so send latest frames immediately instead
-      // of letting the lag accumulate for the rest of the call.
-      const backlog=this.microphoneQueue.length>1;
-      if(!backlog){
-       const wait=next-performance.now();
-       if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
-       if(epoch!==this.epoch)return;
+     while(epoch===this.epoch&&this.microphoneQueue.length>=MICROPHONE_BATCH){
+      const now=performance.now();
+      if(nextSend&&now-nextSend>=interval){
+       // Keep the newest complete batch after a delayed submission. Real-time
+       // audio must not catch up by playing an old backlog at a faster speed.
+       const keep=this.microphoneQueue.length%MICROPHONE_BATCH||MICROPHONE_BATCH;
+       this.microphoneQueue.splice(0,this.microphoneQueue.length-keep);
       }
-      await send(this.microphoneQueue.shift()!);
-      next=performance.now()+duration;
+      const wait=nextSend-now;
+      if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
+      if(epoch!==this.epoch)return;
+      nextSend=Math.max(nextSend,performance.now())+interval;
+      const packets=this.microphoneQueue.splice(0,MICROPHONE_BATCH);
+      await send(packets);
      }
     }catch(e){if(epoch===this.epoch){this.stopMicrophone();failed((e as Error)?.message??'麦克风发送中断。');}}
-    finally{this.sending=false;drain();}
+    finally{if(epoch===this.epoch){this.sending=false;drain();}}
    })();
   };
   const enqueue=(bytes:Uint8Array)=>{
    if(epoch!==this.epoch)return;
    let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));
    this.microphoneQueue.push(btoa(binary));
-   // Audio is real-time: keep a bounded window and drop stale frames rather
-   // than ending the call because one acknowledgement was delayed.
-   if(this.microphoneQueue.length>6)this.microphoneQueue.splice(0,this.microphoneQueue.length-4);
+   // Submit ordered batches and keep the real-time backlog bounded.
+   if(this.microphoneQueue.length>MICROPHONE_QUEUE_LIMIT)this.microphoneQueue.splice(0,this.microphoneQueue.length-MICROPHONE_QUEUE_LIMIT);
    drain();
   };
   const fail=(message:string)=>{if(epoch===this.epoch){this.stopMicrophone();failed(message);}};

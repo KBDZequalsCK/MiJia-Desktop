@@ -11,7 +11,7 @@ export interface MonitorDetail {leaseId:string;features:CameraFeatures}
 export interface MonitorTransport {
  detailOpen?:(c:MonitorContext,id:string,did:string,revision:number)=>Promise<MonitorDetail>;
  detailCommand?:(c:MonitorContext,id:string,did:string,revision:number,leaseId:string,operation:CameraOperation)=>Promise<CameraReply>;
- microphone?:(c:MonitorContext,id:string,did:string,revision:number,leaseId:string|null,packet:string)=>Promise<void>;
+ microphone?:(c:MonitorContext,id:string,did:string,revision:number,leaseId:string|null,packets:string[])=>Promise<void>;
  detailClose?:(c:MonitorContext,id:string,did:string,revision:number,leaseId:string)=>Promise<void>;
  create:(c:MonitorContext,dids:string[],manual?:boolean)=>Promise<string>;
  read:(c:MonitorContext,id:string)=>Promise<MonitorRow[]>;
@@ -107,7 +107,7 @@ export class MonitorConnection {
  screenshot(did:string,revision:number,png:string):Promise<SavedCameraMedia|null>{return this.action(did,revision,(c,id)=>{if(!this.transport.screenshot)throw {kind:'unsupported',message:'当前连接不支持截图。',retryable:false};return this.transport.screenshot(c,id,did,revision,png);});}
  detailOpen(did:string,revision:number):Promise<MonitorDetail>{return this.action(did,revision,(c,id)=>{if(!this.transport.detailOpen)throw Error('当前连接不支持设备详情。');return this.transport.detailOpen(c,id,did,revision);});}
  detailCommand(did:string,revision:number,leaseId:string,operation:CameraOperation):Promise<CameraReply>{return this.action(did,revision,(c,id)=>{if(!this.transport.detailCommand)throw Error('详情连接已关闭。');return this.transport.detailCommand(c,id,did,revision,leaseId,operation);});}
- microphone(did:string,revision:number,leaseId:string|null,packet:string):Promise<void>{return this.action(did,revision,(c,id)=>{if(!this.transport.microphone)throw Error('对讲连接已关闭。');return this.transport.microphone(c,id,did,revision,leaseId,packet);});}
+ microphone(did:string,revision:number,leaseId:string|null,packets:string[]):Promise<void>{return this.action(did,revision,(c,id)=>{if(!this.transport.microphone)throw Error('对讲连接已关闭。');return this.transport.microphone(c,id,did,revision,leaseId,packets);});}
  detailClose(did:string,revision:number,leaseId:string):Promise<void>{return this.action(did,revision,(c,id)=>this.transport.detailClose?.(c,id,did,revision,leaseId)??Promise.resolve());}
  close():void {
   ++this.epoch;if(this.timer!==undefined)clearTimeout(this.timer);this.timer=undefined;

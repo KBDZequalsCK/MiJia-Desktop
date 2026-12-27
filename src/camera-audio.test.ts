@@ -204,8 +204,66 @@ describe('camera microphone cancellation without real capture',()=>{
   const node=()=>({connect:vi.fn(),disconnect:vi.fn(),onaudioprocess:null});
   vi.stubGlobal('AudioContext',class extends EventTarget{state='running';resume=async()=>{};close=async()=>{};createMediaStreamSource=node;createScriptProcessor=node;createMediaStreamDestination=()=>({connect:vi.fn(),disconnect:vi.fn()});destination={};});
   const audio=new CameraAudio();await audio.startMicrophone(16000,send,failed);
-  for(let n=0;n<3;n++)output({byteLength:1,copyTo:bytes=>bytes.fill(n)});
-  expect(send).toHaveBeenCalledOnce();first.resolve();await vi.waitFor(()=>expect(send).toHaveBeenCalledTimes(3));
+  for(let n=0;n<10;n++)output({byteLength:1,copyTo:bytes=>bytes.fill(n)});
+  expect(send).toHaveBeenCalledOnce();first.resolve();await vi.waitFor(()=>expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls.map(call=>call[0].length)).toEqual([5,5]);
+  expect(failed).not.toHaveBeenCalled();audio.dispose();expect(audio.microphoneActive).toBe(false);
+ });
+ it.each([50,70])('preserves frame order and capture pacing with delayed batch submissions (%sms)',async latency=>{
+  vi.useFakeTimers();const sent:number[]=[],starts:number[]=[],failed=vi.fn();
+  const send=vi.fn(async(packets:string[])=>{starts.push(performance.now());sent.push(...packets.map(packet=>atob(packet).charCodeAt(0)));await new Promise(resolve=>setTimeout(resolve,latency));});
+  let output!:(packet:{byteLength:number;copyTo:(bytes:Uint8Array)=>void})=>void;
+  class Encoder{static isConfigSupported=async()=>({supported:true});state='configured';constructor(callback:{output:typeof output}){output=callback.output;}configure(){}close(){this.state='closed';}}
+  vi.stubGlobal('window',{AudioEncoder:Encoder,AudioData:class{}});
+  const track=Object.assign(new EventTarget(),{stop:vi.fn(),readyState:'live'}),stream={getTracks:()=>[track],getAudioTracks:()=>[track]};
+  vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:async()=>stream}});
+  const node=()=>({connect:vi.fn(),disconnect:vi.fn(),onaudioprocess:null});
+  vi.stubGlobal('AudioContext',class extends EventTarget{state='running';resume=async()=>{};close=async()=>{};createMediaStreamSource=node;createScriptProcessor=node;createMediaStreamDestination=()=>({connect:vi.fn(),disconnect:vi.fn()});destination={};});
+  const audio=new CameraAudio();await audio.startMicrophone(16000,send,failed);
+  for(let n=0;n<100;n++){
+   output({byteLength:1,copyTo:bytes=>bytes.fill(n)});
+   await vi.advanceTimersByTimeAsync(20);
+  }
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(sent).toEqual(Array.from({length:100},(_,n)=>n));
+  expect(starts.map(time=>time-starts[0])).toEqual(Array.from({length:20},(_,n)=>n*100));
+  expect(send.mock.calls.every(call=>call[0].length===5)).toBe(true);
+  expect(failed).not.toHaveBeenCalled();audio.dispose();expect(audio.microphoneActive).toBe(false);
+ });
+ it('drops delayed speech instead of accelerating an old backlog',async()=>{
+  vi.useFakeTimers();const first=deferred<void>(),sent:number[]=[],failed=vi.fn();
+  const send=vi.fn().mockImplementationOnce((packets:string[])=>{sent.push(...packets.map(packet=>atob(packet).charCodeAt(0)));return first.promise;}).mockImplementation(async(packets:string[])=>{sent.push(...packets.map(packet=>atob(packet).charCodeAt(0)));});
+  let output!:(packet:{byteLength:number;copyTo:(bytes:Uint8Array)=>void})=>void;
+  class Encoder{static isConfigSupported=async()=>({supported:true});state='configured';constructor(callback:{output:typeof output}){output=callback.output;}configure(){}close(){this.state='closed';}}
+  vi.stubGlobal('window',{AudioEncoder:Encoder,AudioData:class{}});
+  const track=Object.assign(new EventTarget(),{stop:vi.fn(),readyState:'live'}),stream={getTracks:()=>[track],getAudioTracks:()=>[track]};
+  vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:async()=>stream}});
+  const node=()=>({connect:vi.fn(),disconnect:vi.fn(),onaudioprocess:null});
+  vi.stubGlobal('AudioContext',class extends EventTarget{state='running';resume=async()=>{};close=async()=>{};createMediaStreamSource=node;createScriptProcessor=node;createMediaStreamDestination=()=>({connect:vi.fn(),disconnect:vi.fn()});destination={};});
+  const audio=new CameraAudio();await audio.startMicrophone(16000,send,failed);
+  for(let n=0;n<70;n++){output({byteLength:1,copyTo:bytes=>bytes.fill(n)});await vi.advanceTimersByTimeAsync(20);}
+  first.resolve();await vi.advanceTimersByTimeAsync(0);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[1][0].map((packet:string)=>atob(packet).charCodeAt(0))).toEqual([65,66,67,68,69]);
+  expect(failed).not.toHaveBeenCalled();audio.dispose();expect(audio.microphoneActive).toBe(false);
+ });
+ it('keeps a newer microphone session serialized when an old send completes',async()=>{
+  const oldPending=deferred<void>(),currentPending=deferred<void>(),failed=vi.fn();
+  const oldSend=vi.fn(()=>oldPending.promise),currentSend=vi.fn().mockImplementationOnce(()=>currentPending.promise).mockResolvedValue(undefined);
+  const outputs:Array<(packet:{byteLength:number;copyTo:(bytes:Uint8Array)=>void})=>void>=[];
+  class Encoder{static isConfigSupported=async()=>({supported:true});state='configured';constructor(callback:{output:typeof outputs[number]}){outputs.push(callback.output);}configure(){}close(){this.state='closed';}}
+  vi.stubGlobal('window',{AudioEncoder:Encoder,AudioData:class{}});
+  const track=Object.assign(new EventTarget(),{stop:vi.fn(),readyState:'live'}),stream={getTracks:()=>[track],getAudioTracks:()=>[track]};
+  vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:async()=>stream}});
+  const node=()=>({connect:vi.fn(),disconnect:vi.fn(),onaudioprocess:null});
+  vi.stubGlobal('AudioContext',class extends EventTarget{state='running';resume=async()=>{};close=async()=>{};createMediaStreamSource=node;createScriptProcessor=node;createMediaStreamDestination=()=>({connect:vi.fn(),disconnect:vi.fn()});destination={};});
+  const audio=new CameraAudio();await audio.startMicrophone(16000,oldSend,failed);
+  for(let n=0;n<5;n++)outputs[0]({byteLength:1,copyTo:bytes=>bytes.fill(n)});expect(oldSend).toHaveBeenCalledOnce();
+  await audio.startMicrophone(16000,currentSend,failed);
+  for(let n=0;n<5;n++)outputs[1]({byteLength:1,copyTo:bytes=>bytes.fill(n)});expect(currentSend).toHaveBeenCalledOnce();
+  oldPending.resolve();await new Promise(resolve=>setTimeout(resolve,0));
+  for(let n=0;n<5;n++)outputs[1]({byteLength:1,copyTo:bytes=>bytes.fill(n)});expect(currentSend).toHaveBeenCalledOnce();
+  currentPending.resolve();await vi.waitFor(()=>expect(currentSend).toHaveBeenCalledTimes(2));
   expect(failed).not.toHaveBeenCalled();audio.dispose();expect(audio.microphoneActive).toBe(false);
  });
 });

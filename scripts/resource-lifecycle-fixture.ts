@@ -70,15 +70,18 @@ async function checkTalkUplink(){
    let packets=0,wrongSize=false,started=false,stops=0;
    const label=name+' '+route;
    source.cameraCommand=async(_context,_session,op)=>{
+    if(op.kind==='listen')return {state:op.enabled?'listening':'muted'};
     if(op.kind!=='talk')throw Error('unexpected offline control');
     if(!op.enabled){stops++;return {state:'talk-stopped'};}
     started=true;
     return {state:'talking',talkRevision:1};
    };
-   source.cameraMicrophone=async(_context,_session,packet)=>{
-    const size=atob(packet).length;
-    if(!started||!player.audioControls.talking||size<1||size>1275||codec==='pcma'&&size!==160)wrongSize=true;
-    packets++;
+   source.cameraMicrophone=async(_context,_session,frames)=>{
+    for(const packet of frames){
+     const size=atob(packet).length;
+     if(!started||!player.audioControls.talking||size<1||size>1275||codec==='pcma'&&size!==160)wrongSize=true;
+     packets++;
+    }
    };
    try{
     player.applyFeatures({listen:true,qualities:[],talk:true,talkFormat:{codec,sampleRate},ptz:name==='Y2',playback:false});
@@ -100,6 +103,25 @@ async function checkTalkUplink(){
 async function run(){
  await checkSharedLineCharts();
  await checkTalkUplink();
+ {
+  const {player}=fixture(),source=Reflect.get(player,'source') as CameraSource,audio=Reflect.get(player,'audio');
+  Reflect.set(audio,'startMicrophone',async()=>{});Reflect.set(audio,'listen',async()=>{});Reflect.set(audio,'waitForOutput',async()=>{});
+  Object.defineProperty(audio,'microphoneActive',{get:()=>true,configurable:true});
+  player.applyFeatures({qualities:[],listen:true,talk:true,ptz:false,playback:true,talkFormat:{codec:'pcma',sampleRate:8000}});
+  player.applySessionTransport({protocolId:1,tutkVersion:25,route:'punch',controls:{talk:true,ptz:false}});
+  let finish!:()=>void;const pending=new Promise<void>(resolve=>{finish=resolve;}),operations:string[]=[];
+  source.cameraCommand=async(_context,_session,op)=>{
+   operations.push(op.kind);
+   if(op.kind==='listen'){await pending;return {state:'listening'};}
+   return {state:'talking',talkRevision:1};
+  };
+  try{
+   const starting=player.toggleTalk();await wait();
+   check('talk waits for the listen submission acknowledgement',operations.join(',')==='listen');
+   finish();await starting;
+   check('talk starts after the listen acknowledgement',operations.join(',')==='listen,talk'&&player.audioControls.talking);
+  }finally{finish();player.dispose();player.stage.remove();}
+ }
  {
   const calls:CameraOperation[]=[],{player}=fixture(op=>calls.push(op));
   const ptz=Reflect.get(player,'ptzButton') as HTMLButtonElement;
@@ -190,12 +212,26 @@ async function run(){
     player.audioControls.talking&&!player.audioControls.talkPending&&
     calls.filter(op=>op.kind==='talk').map(op=>op.enabled).join(',')==='true,false,true'&&
     !player.stage.textContent?.includes('fixture cancelled talk response'));
+   let recoveries=0;Reflect.set(player,'retryConnection',async()=>{recoveries++;});
+   await new Promise(resolve=>setTimeout(resolve,1000));recoveries=0;
    const stopped=(talkRevision:number)=>Reflect.apply(Reflect.get(player,'consumeEvents'),player,
     [[{state:'talk-stopped',talkRevision}],Reflect.get(player,'epoch')]);
    stopped(1);
    check('an old camera stop event cannot end a newer acknowledged talk session',player.audioControls.talking);
    stopped(2);
-   check('a stop in the current session releases the microphone without sending a second stop',!player.audioControls.talking&&calls.length===3);
+   check('a stop in the current session releases the microphone without sending a second stop',!player.audioControls.talking&&calls.filter(op=>op.kind==='talk'&&!op.enabled).length===1);
+   await new Promise(resolve=>setTimeout(resolve,950));
+   check('a camera-ended talk reconnects the live stream without duplicating the stop',recoveries===1&&calls.filter(op=>op.kind==='talk'&&!op.enabled).length===1);
+  }finally{player.dispose();player.stage.remove();}
+ }
+ {
+  const {player,calls}=fixture();
+  try{
+   Reflect.apply(Reflect.get(player,'failPrimary'),player,
+    ['fixture stalled video',{kind:'videoFrameTimeout',message:'fixture stalled video',retryable:true},true]);
+   check('a single-camera frame timeout enters automatic recovery',player.stage.dataset.videoState==='connecting');
+   for(let i=0;i<40&&calls.start===0;i++)await new Promise(resolve=>setTimeout(resolve,50));
+   check('a single-camera frame timeout reconnects without leaving the page',calls.start===1&&calls.stop===1);
   }finally{player.dispose();player.stage.remove();}
  }
  {

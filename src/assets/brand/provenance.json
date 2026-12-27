@@ -6,7 +6,7 @@
   "generator": "@tauri-apps/cli 2.12.4",
   "inset": 0.09,
   "source": {
-    "description": "macOS branch app icon master with artwork at 82% of the canvas; passed directly to the icon generator",
+    "description": "Original full-bleed application mark, inset to 82% before icon generation",
     "sha256": "9ce42a1a829d80a43c46317adb0618c00d2361ec7fea9df0717680aaf94aed8f"
   },
   "aliases": [
@@ -22,73 +22,73 @@
   "files": [
     {
       "path": "src-tauri/icons/128x128.png",
-      "sha256": "9a7b8f060f1d4a6444504b872411ee8c4cf6eac8d5be38d29d1bfb63be27d7c0",
-      "bytes": 4560
+      "sha256": "2e9e6f4e5e39c4470dbd9df6e8757488f88ac160ccb1127c0a93f626b25a72be",
+      "bytes": 1642
     },
     {
       "path": "src-tauri/icons/128x128@2x.png",
-      "sha256": "9d16563b876287cd367c9806db14362f2b28d05c59b35a3093ff87a2ca4c0666",
-      "bytes": 9174
+      "sha256": "9943e44c51bf542a074060c21cb2c0e77c0a69a05886eedffc5a60336c6addbd",
+      "bytes": 4474
     },
     {
       "path": "src-tauri/icons/32x32.png",
-      "sha256": "e1b8eba9616433af0bcc32eb63f8960607ab835cd52fe28872a1815ab430c60d",
-      "bytes": 1080
+      "sha256": "dc91b5c65fef8c67576ee9af60f6d41bd4840c0e2ca5ce6bc014f88694f12372",
+      "bytes": 266
     },
     {
       "path": "src-tauri/icons/64x64.png",
-      "sha256": "3c4eb0023f27c68ea2a48cc3772437a1c1e90a4c08d64b3e3aa138acb4620606",
-      "bytes": 2277
+      "sha256": "6bb4c9e3c70c522682671e79813fc53908a4e0caf8688eba2b381e4565bfbe08",
+      "bytes": 713
     },
     {
       "path": "src-tauri/icons/Square107x107Logo.png",
-      "sha256": "9570ff38ce8cfbfb9f2be164b4e38ff0485a89cf0123c6cb3eeedb9a83d2bff3",
-      "bytes": 3779
+      "sha256": "2d4d6f96e5cd6ed4559da990957206a02dafef10271b9205f1b05c4ac40185c8",
+      "bytes": 1182
     },
     {
       "path": "src-tauri/icons/Square142x142Logo.png",
-      "sha256": "73a191b4b445136ceaecd7af6fb1deee641b5c06192c5e6a60298b54db4352a9",
-      "bytes": 4981
+      "sha256": "f88c3d1e4d5564765faa51fbc7f0dbef584c69272089b59752310147acd6da35",
+      "bytes": 1921
     },
     {
       "path": "src-tauri/icons/Square150x150Logo.png",
-      "sha256": "383e5148c4ceba53b75cf8ea8a23dd86ca4381d09941858be5949ddcd29cac12",
-      "bytes": 5336
+      "sha256": "092e2ea5f07d8badb049039027dcadd0ffdb129d22db7970395ef03928a1a2b6",
+      "bytes": 2237
     },
     {
       "path": "src-tauri/icons/Square284x284Logo.png",
-      "sha256": "d1a1df356d2344dc4010519ce7f74a3fea885ff25ab8749ac16b338ce9d2ec14",
-      "bytes": 10242
+      "sha256": "3bd273d4a77bfd5092f8ae733bd96437e8fa112854bebbd4962fce6710165d79",
+      "bytes": 5361
     },
     {
       "path": "src-tauri/icons/Square30x30Logo.png",
-      "sha256": "d57c360f94137ce35a5a5eca69edd9ebe7b3b68a6711f5d3e28fa9e2650224fc",
-      "bytes": 989
+      "sha256": "274b8a5ee597460aa885e410eb2254aa955e4fddeac3ae5542585b5e1871d703",
+      "bytes": 275
     },
     {
       "path": "src-tauri/icons/Square310x310Logo.png",
-      "sha256": "8a1978d2598aea46f301b2ac7e0125290bf113a4d7a3d29d7c891d835e6eca98",
-      "bytes": 11277
+      "sha256": "ef7d107e039ffec7900b552fa063c109c75a810d7fe658e414ac126c2997a3d5",
+      "bytes": 6114
     },
     {
       "path": "src-tauri/icons/Square44x44Logo.png",
-      "sha256": "2aa4b3fd2cfa4306fe75b8f957406dbcebffcb62ebb619dd1d1f1ccce7b8dc6d",
-      "bytes": 1454
+      "sha256": "8beadbb374ce8d7829ef06969d682f8807653a7f2b143bd84cfeba883ed1f1b6",
+      "bytes": 392
     },
     {
       "path": "src-tauri/icons/Square71x71Logo.png",
-      "sha256": "830c203d1a95490ceba6c2708faef03d364ccef12385ba4d19566cd105c189c4",
-      "bytes": 2451
+      "sha256": "3f81583a4a75c43c87c76c126cbb10c3140c8178384a25c6e7ac489c5f2e8a92",
+      "bytes": 773
     },
     {
       "path": "src-tauri/icons/Square89x89Logo.png",
-      "sha256": "5731dcb106a7f53d874394f446c8330ffc95d9b00735e12037431da390b521f8",
-      "bytes": 3042
+      "sha256": "d3b000bf32f66f410d8592ed9fe62ea35110febaa6775cf8f93c802b547ec0f3",
+      "bytes": 976
     },
     {
       "path": "src-tauri/icons/StoreLogo.png",
-      "sha256": "025e8f75b928e986f9b4210e14faa282eac352057eafa4e17fff84285c9cbd6c",
-      "bytes": 1755
+      "sha256": "99782d966af00629147231915579bceb9123d059003a4012bf36520cc2dbc9a0",
+      "bytes": 475
     },
     {
       "path": "src-tauri/icons/android/mipmap-anydpi-v26/ic_launcher.xml",
@@ -97,78 +97,78 @@
     },
     {
       "path": "src-tauri/icons/android/mipmap-hdpi/ic_launcher.png",
-      "sha256": "249a68c142c39a8bd916da02f7ef6aa4968c9b006e331e5efbc4bc08d74210f4",
-      "bytes": 2497
+      "sha256": "c04e4eb2970bc7134c9dd308b05244c3977a7a1814609ebb9e81b5472708ded1",
+      "bytes": 2255
     },
     {
       "path": "src-tauri/icons/android/mipmap-hdpi/ic_launcher_foreground.png",
-      "sha256": "da3be7dccf9071534d2643bdc50aeb682899d57733ba45f6dfce75d54d7afc0f",
-      "bytes": 5724
+      "sha256": "d4491f80a7b6412e110efb127ffa213a555a8b26c732ea7f68ad29f20b5af640",
+      "bytes": 2367
     },
     {
       "path": "src-tauri/icons/android/mipmap-hdpi/ic_launcher_round.png",
-      "sha256": "ac35a84b311475bad0df9e3b9d0def8bcc40f765cf75a299ee3f7d810708ef30",
-      "bytes": 2102
+      "sha256": "50203aed990e0c7947ac22323d564399e475aabbdbff198c997d8c45823b102d",
+      "bytes": 2390
     },
     {
       "path": "src-tauri/icons/android/mipmap-mdpi/ic_launcher.png",
-      "sha256": "e81cf9569005c21987cdc14e312f2e9944d78107576ab48d98e2240849257501",
-      "bytes": 1605
+      "sha256": "869b6c51257fa9ec450e2f61e69673a5e2323746361f9d6541053ad5e75f06f5",
+      "bytes": 1385
     },
     {
       "path": "src-tauri/icons/android/mipmap-mdpi/ic_launcher_foreground.png",
-      "sha256": "abae038d2f6dc52706430ef6951dff43c3c54abf6d3ac286ac515a7ee8f67a0a",
-      "bytes": 3915
+      "sha256": "f8b70010f1abb2b78369fc5eddbc28d0254e5bdb643b1ad0be5e4a2ab4e411a4",
+      "bytes": 1325
     },
     {
       "path": "src-tauri/icons/android/mipmap-mdpi/ic_launcher_round.png",
-      "sha256": "75e10b4828ac2ba0977111d6c6397784a7bf70cedde3c3ba11360387177d9755",
-      "bytes": 1404
+      "sha256": "71b58d88904f8d2beea36e9e03a5d87943c1576d101248a7de8e387894eba820",
+      "bytes": 1437
     },
     {
       "path": "src-tauri/icons/android/mipmap-xhdpi/ic_launcher.png",
-      "sha256": "0e72716184de26cd8405d0c5cb23a07efe130c16d0873efaa108c29e44ff7cd6",
-      "bytes": 3390
+      "sha256": "c78baf5f6250b45948bf5f92c03be04bf0a4f829b50b624ac671a92fc98c5233",
+      "bytes": 3055
     },
     {
       "path": "src-tauri/icons/android/mipmap-xhdpi/ic_launcher_foreground.png",
-      "sha256": "f4fabdde3085dab651ab19e40e2eb014614d3c39adc73629557c3c2cc1bead36",
-      "bytes": 7660
+      "sha256": "b263daf99be201b3e354097bd6fd520d4d643cc677ad8470291d443677baab80",
+      "bytes": 3524
     },
     {
       "path": "src-tauri/icons/android/mipmap-xhdpi/ic_launcher_round.png",
-      "sha256": "1795512fa627f23fa45d77d24310f920487084675abe254bea9a75ba34ba7fc0",
-      "bytes": 2728
+      "sha256": "3698ed3be09f908f36af8345e8f92266572f5f95c4fc830e069d56ec71d4e9eb",
+      "bytes": 2912
     },
     {
       "path": "src-tauri/icons/android/mipmap-xxhdpi/ic_launcher.png",
-      "sha256": "3c19f7c7a5d98eae506cf20198fbb128e18783084ed9625f5c89aad17f6e25a7",
-      "bytes": 5172
+      "sha256": "57e11f8b37f56bc6a54ee6abca68bf612d301a3b6cf6922606eb64b6ed99599e",
+      "bytes": 4291
     },
     {
       "path": "src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_foreground.png",
-      "sha256": "9bb2384afeb4423cf3384bc63f18d35f1699db96ae3fb34ede4680d6ec69fd8d",
-      "bytes": 11887
+      "sha256": "9af9d3a1155fac66404eab24e0a3bbcb6a0fe85818a21108e3cb0653503ce01d",
+      "bytes": 6447
     },
     {
       "path": "src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_round.png",
-      "sha256": "86569c58bfd2fe03a2b9d651697e7aaa2b84d8f45472be6439611edb602f19f7",
-      "bytes": 4096
+      "sha256": "ef9f169c80e8771dbdbdfa4f7dddfe973f957c9eadb559e96ae9d3fd28efcb31",
+      "bytes": 4247
     },
     {
       "path": "src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png",
-      "sha256": "028975135f7a3fcb353c8e9782e3dc28b8329ff7c3249ce849d80fe69fe7c2db",
-      "bytes": 7093
+      "sha256": "7415630be7b20c05db3870d2dec9afd4c883856ceb0c05a17bb73625debcb6e1",
+      "bytes": 5951
     },
     {
       "path": "src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_foreground.png",
-      "sha256": "6246602949eb01d58d99606335bb28733c9aa8c853b32108df2d8659c4bf0326",
-      "bytes": 17106
+      "sha256": "80243c3a659283bcaf3a23234398e259c10d7bf5d41f2a04a1602a8944bef192",
+      "bytes": 10244
     },
     {
       "path": "src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_round.png",
-      "sha256": "3a57528c96eadaba13ba109d8d09c646c39010958fd054d9e4b0d2dbfe806eed",
-      "bytes": 5425
+      "sha256": "036239ebd7bf42c0406ce0959fbbb175b5e080f654b7684112ebd49cada9291e",
+      "bytes": 5818
     },
     {
       "path": "src-tauri/icons/android/values/ic_launcher_background.xml",
@@ -177,113 +177,113 @@
     },
     {
       "path": "src-tauri/icons/icon.icns",
-      "sha256": "8137e4269f75a7fae3cf78438ddce6c6a951bee37f6228ed8cc52db13311a4ab",
-      "bytes": 113903
+      "sha256": "26cbdbc31c704c65700f9e40808c4c5e5932efa7bd51a4c55c901d9a3576bec4",
+      "bytes": 81097
     },
     {
       "path": "src-tauri/icons/icon.ico",
-      "sha256": "e5af585f2c33a936592058426ced7de9fad4a686bc924c6967c5541eff73c115",
-      "bytes": 17763
+      "sha256": "c88dccc9158b4af0d84691162db41018e9c979e2ed83a20ed2b3fdd7d979e9f2",
+      "bytes": 7205
     },
     {
       "path": "src-tauri/icons/icon.png",
-      "sha256": "feb5893341fb1dc4219a59dcc2926a4c3f0b6d7a00569f162c7500d6222d7739",
-      "bytes": 21163
+      "sha256": "918d8b191fb27c29295f5b0dc90c080a3bdbee7e6d28c1c809cf11547abe708e",
+      "bytes": 13311
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-20x20@1x.png",
-      "sha256": "27371cc31283e10bc8d30b542624a55cf281972c6b2e6f9d58cd0c9ca1720972",
-      "bytes": 575
+      "sha256": "83290dfe6a79e6af4c42bac3cbcaab885c8d65e3f9d5afa3fd4f4a071abe4ce2",
+      "bytes": 180
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-20x20@2x-1.png",
-      "sha256": "8de4654dc8c0a9a0553fb569faef5ef9f5387d8d83039f044c05b3ada3d027fc",
-      "bytes": 1113
+      "sha256": "5c49f691373943f1c687bf5844787b3bca47a66cc76c1477d068a80d7cc2f4a8",
+      "bytes": 326
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-20x20@2x.png",
-      "sha256": "8de4654dc8c0a9a0553fb569faef5ef9f5387d8d83039f044c05b3ada3d027fc",
-      "bytes": 1113
+      "sha256": "5c49f691373943f1c687bf5844787b3bca47a66cc76c1477d068a80d7cc2f4a8",
+      "bytes": 326
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-20x20@3x.png",
-      "sha256": "3aad0c76c2704d821032c5aec636bc0813a3605b9ae7f9c2b829961bfab19abf",
-      "bytes": 1771
+      "sha256": "fe6c65ca6f19f03e6b18cb7cb50f7b524bc2f548f20e62e0117a8eaaddec339f",
+      "bytes": 505
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-29x29@1x.png",
-      "sha256": "9a2a53e2c4750c36cfd419f06c46c71824dff4bcde1ec252437b21772c1f09a3",
-      "bytes": 892
+      "sha256": "43b16080c5a3776eb533f28d9fd2d4a2848362623fcddaa3ae80a3e226a68245",
+      "bytes": 278
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-29x29@2x-1.png",
-      "sha256": "03b54e01a04b756e08b50d7d34d3a5e476a0357c1749b6b00787e4a6426f50aa",
-      "bytes": 1711
+      "sha256": "4dc5e03b0317a227fb955bd8bf95b97e876c17d5e448ff0b3524f7faad8a72b0",
+      "bytes": 554
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-29x29@2x.png",
-      "sha256": "03b54e01a04b756e08b50d7d34d3a5e476a0357c1749b6b00787e4a6426f50aa",
-      "bytes": 1711
+      "sha256": "4dc5e03b0317a227fb955bd8bf95b97e876c17d5e448ff0b3524f7faad8a72b0",
+      "bytes": 554
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-29x29@3x.png",
-      "sha256": "3796f864bea24367b60234b4883dfe20622963c82bd8bd0f6acdb69fa79eb1c6",
-      "bytes": 2594
+      "sha256": "6f1bbea6ebb76b79422b43e20af0d40a6e7d885dee6eeb436b21ae4eaeaa3031",
+      "bytes": 823
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-40x40@1x.png",
-      "sha256": "8de4654dc8c0a9a0553fb569faef5ef9f5387d8d83039f044c05b3ada3d027fc",
-      "bytes": 1113
+      "sha256": "5c49f691373943f1c687bf5844787b3bca47a66cc76c1477d068a80d7cc2f4a8",
+      "bytes": 326
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-40x40@2x-1.png",
-      "sha256": "d87bc0db81419c9b616e122162e1ac76b6438222dad8874abbac46f3d3908f5e",
-      "bytes": 2346
+      "sha256": "c393d24a9cc78016ac6f5fdf48bde206b946253e27d31b7f1490cdfbf823e9db",
+      "bytes": 691
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-40x40@2x.png",
-      "sha256": "d87bc0db81419c9b616e122162e1ac76b6438222dad8874abbac46f3d3908f5e",
-      "bytes": 2346
+      "sha256": "c393d24a9cc78016ac6f5fdf48bde206b946253e27d31b7f1490cdfbf823e9db",
+      "bytes": 691
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-40x40@3x.png",
-      "sha256": "e7b46c133e66bd5518d60b74fbf2ad53fa566b6ed2fd473d3c4647e9ad49023e",
-      "bytes": 3464
+      "sha256": "1002b124c9d489262640ead953f603a8b9f472115c62f03701c96c36a5eab073",
+      "bytes": 1262
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-512@2x.png",
-      "sha256": "38d1feed545e4ca4d4a2c1843b474dd8ef148c6714b6886d80f7d26446e0f148",
-      "bytes": 40471
+      "sha256": "773c70e367512a4713b04306e456764a8647284807c600d9f7b1d53bbc89baa2",
+      "bytes": 35108
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-60x60@2x.png",
-      "sha256": "e7b46c133e66bd5518d60b74fbf2ad53fa566b6ed2fd473d3c4647e9ad49023e",
-      "bytes": 3464
+      "sha256": "1002b124c9d489262640ead953f603a8b9f472115c62f03701c96c36a5eab073",
+      "bytes": 1262
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-60x60@3x.png",
-      "sha256": "1e48cce659e83f119b79010e36806e47db65bf6e607bcd233ce650689bd745be",
-      "bytes": 5158
+      "sha256": "c9f470233af2ad3279423fbd68c9217fd078b36907c77d149bf489497ebf53f2",
+      "bytes": 2316
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-76x76@1x.png",
-      "sha256": "ef059e115f01b4d32d14d8c32b5457ec8b769e18388a8cc51c032a86e07a3f8b",
-      "bytes": 2208
+      "sha256": "be99d6a747f626c3ec75a7523bf00ce37ed492f40dd81e3c0566b30b7a6dc3c8",
+      "bytes": 685
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-76x76@2x.png",
-      "sha256": "aea994c3d0f0cec220a9a1ee95180519b092540cbe95bf280620b4bae97fd3b2",
-      "bytes": 4411
+      "sha256": "8f7747c27c5a63533fdcd125a470fad8abdb853ae0e679548f5ed11ea5d9273d",
+      "bytes": 1744
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-83.5x83.5@2x.png",
-      "sha256": "4b3b48d3e327b850fe139ea6059240737a1cb1d70a97954123a8550a28d5fc78",
-      "bytes": 4722
+      "sha256": "9e444e4c9e4faac34bf0bc3d54678d2bd3e4df1ac323793c08195f81cf4b11fe",
+      "bytes": 2139
     },
     {
       "path": "src-tauri/icons/mijia.ico",
-      "sha256": "e5af585f2c33a936592058426ced7de9fad4a686bc924c6967c5541eff73c115",
-      "bytes": 17763
+      "sha256": "c88dccc9158b4af0d84691162db41018e9c979e2ed83a20ed2b3fdd7d979e9f2",
+      "bytes": 7205
     }
   ]
 }

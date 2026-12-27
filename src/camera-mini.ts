@@ -60,7 +60,7 @@ async function start(){
   context,mini:{lensId:info.lensId,read:n=>invoke<CameraEvent[]>('camera_mini_read',{sessionId:id(n)})},
   open:()=>{void full();},fullscreenInWall:()=>{void full();return true;},
   command:(n,operation)=>invoke('camera_mini_action',{sessionId:id(n),operation}),
-  microphone:(n,packet)=>invoke('camera_mini_microphone',{sessionId:id(n),packet}),
+  microphone:(n,packets)=>invoke('camera_mini_microphone',{sessionId:id(n),packets}),
   screenshot:(n,png)=>invoke('camera_mini_shot',{sessionId:id(n),png}),
  });
  const root=tile.root;

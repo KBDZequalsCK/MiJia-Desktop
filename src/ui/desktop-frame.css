@@ -1,10 +1,11 @@
-.desktop-framed{--desktop-title-height:32px;min-width:480px;}
+.desktop-framed{--desktop-title-height:40px;min-width:480px;}
 .desktop-titlebar{position:fixed;inset:0 0 auto;height:var(--desktop-title-height);z-index:100;display:flex;align-items:stretch;background:var(--surface-card,#fff);color:var(--text-secondary,#777);user-select:none;border-bottom:1px solid transparent;}
 .desktop-title-drag{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:0 10px;font-size:13px;touch-action:none;}
 .desktop-title-drag>.icon{width:20px;height:20px;}
 .desktop-title-drag>span{color:var(--text-primary,#222);}
 .desktop-window-actions{display:flex;align-items:stretch;flex:none;}
 /* Native traffic lights occupy the leading edge; the custom captions stay hidden. */
+.desktop-framed-native-captions{--desktop-title-height:32px;}
 .desktop-framed-native-captions .desktop-window-actions{display:none;}
 .desktop-framed-native-captions .desktop-title-drag{padding-left:84px;}
 .desktop-monitor-actions{display:none;align-items:center;gap:8px;padding-right:12px;}

@@ -626,7 +626,7 @@ pub async fn camera_mini_action(
 pub async fn camera_mini_microphone(
     window: WebviewWindow,
     session_id: String,
-    packet: String,
+    packets: Vec<String>,
 ) -> Result<()> {
     let v = lookup(window.label())?;
     v.validate(&session_id).await?;
@@ -639,7 +639,7 @@ pub async fn camera_mini_microphone(
             v.generation,
             v.device.did.clone(),
             session_id,
-            packet,
+            packets,
         )
         .await
 }

@@ -221,7 +221,7 @@ mod tests {
             .unwrap();
         assert!(!control.is_talking());
         let mut early = submit(Operation::Microphone {
-            packet: vec![1; 160],
+            packets: vec![vec![1; 160]],
         });
         control.tick(&mut session, &key).unwrap();
         assert!(early.try_recv().unwrap().is_err());
@@ -238,8 +238,12 @@ mod tests {
         assert_eq!(ready[HEADER + 1], 0x21);
         control.tick(&mut session, &key).unwrap();
         assert_eq!(starting.try_recv().unwrap().unwrap().talk_revision, Some(1));
+        let session::Connection::Tutk(c) = &session else {
+            unreachable!()
+        };
+        assert_eq!(c.socket.read_timeout().unwrap(), Some(Duration::from_millis(10)));
         let mut sent = submit(Operation::Microphone {
-            packet: vec![2; 160],
+            packets: vec![vec![2; 160]],
         });
         control.tick(&mut session, &key).unwrap();
         assert!(sent.try_recv().unwrap().is_ok());
@@ -253,12 +257,16 @@ mod tests {
         );
         let mut stop = submit(Operation::Talk { enabled: false });
         let mut late = submit(Operation::Microphone {
-            packet: vec![3; 160],
+            packets: vec![vec![3; 160]],
         });
         control.tick(&mut session, &key).unwrap();
         assert!(stop.try_recv().unwrap().is_ok());
         assert_eq!(receive(&peer).0[14], 0);
         assert!(!control.is_talking());
         assert!(late.try_recv().unwrap().is_err());
+        let session::Connection::Tutk(c) = &session else {
+            unreachable!()
+        };
+        assert_eq!(c.socket.read_timeout().unwrap(), Some(Duration::from_millis(200)));
     }
 }

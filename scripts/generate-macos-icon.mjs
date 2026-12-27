@@ -31,21 +31,22 @@ export function generateBrandIcons(repositoryRoot = root) {
   const require = createRequire(import.meta.url);
   const cli = path.join(path.dirname(require.resolve('@tauri-apps/cli/package.json')), 'tauri.js');
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'mijia-brand-icon-'));
-  let source = master;
-  if (!usesPngMaster) {
-    // The PNG master already carries Apple's optical grid (roughly 82% artwork
-    // with transparent margins). Only the legacy full-bleed SVG fallback needs
-    // the inset transform before handing the artwork to the icon generator.
+  const offset = (512 * INSET).toFixed(2);
+  const transform = `translate(${offset} ${offset}) scale(${1 - 2 * INSET})`;
+  let padded;
+  if (usesPngMaster) {
+    const data = fs.readFileSync(master).toString('base64');
+    padded = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><g transform="${transform}"><image href="data:image/png;base64,${data}" width="512" height="512"/></g></svg>`;
+  } else {
     const markup = fs.readFileSync(master, 'utf8');
     const open = markup.indexOf('>', markup.indexOf('<svg'));
     const close = markup.lastIndexOf('</svg>');
     if (open < 0 || close < 0) throw Error('Unexpected brand master markup.');
     const inner = markup.slice(open + 1, close);
-    const offset = (512 * INSET).toFixed(2);
-    const padded = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">\n<g transform=\"translate(${offset} ${offset}) scale(${1 - 2 * INSET})\">${inner}</g>\n</svg>`;
-    source = path.join(staging, 'icon.svg');
-    fs.writeFileSync(source, padded);
+    padded = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><g transform="${transform}">${inner}</g></svg>`;
   }
+  const source = path.join(staging, 'icon.svg');
+  fs.writeFileSync(source, padded);
   try {
     const output = path.join(staging, 'out');
     fs.mkdirSync(output);
@@ -81,9 +82,7 @@ export function generateBrandIcons(repositoryRoot = root) {
       generator: '@tauri-apps/cli ' + require('@tauri-apps/cli/package.json').version,
       inset: INSET,
       source: {
-        description: usesPngMaster
-          ? 'macOS branch app icon master with artwork at 82% of the canvas; passed directly to the icon generator'
-          : 'Original full-bleed application mark, inset to 82% before icon generation',
+        description: 'Original full-bleed application mark, inset to 82% before icon generation',
         sha256: hash(masterBytes),
       },
       aliases,

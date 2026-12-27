@@ -419,11 +419,11 @@ mod desktop {
         generation: u64,
         did: String,
         session_id: String,
-        packet: String,
+        packets: Vec<String>,
     ) -> Result<()> {
         let state = crate::camera_gallery::camera_state(window.app_handle(), window.label(), gallery_id.as_deref()).await?;
         state
-            .camera_microphone(home_id, generation, did, session_id, packet)
+            .camera_microphone(home_id, generation, did, session_id, packets)
             .await
     }
     #[tauri::command]
@@ -503,10 +503,10 @@ mod desktop {
         window: tauri::WebviewWindow,
         target: crate::monitor::actions::Target,
         lease_id: Option<String>,
-        packet: String,
+        packets: Vec<String>,
     ) -> Result<()> {
         media_state(window.app_handle(), window.label()).await?
-            .monitor_detail_microphone(target, lease_id, packet)
+            .monitor_detail_microphone(target, lease_id, packets)
             .await
     }
     #[tauri::command]

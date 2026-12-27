@@ -33,7 +33,7 @@ interface MonitorTileActions {
  context?:DeviceContext;
  viewerId?:()=>string|undefined;
  detailCommand?:(revision:number,operation:CameraOperation)=>Promise<CameraReply>;
- microphone?:(revision:number,packet:string)=>Promise<void>;
+ microphone?:(revision:number,packets:string[])=>Promise<void>;
  beforeTalk?:()=>Promise<void>;
 }
 export class Tile {
@@ -145,10 +145,10 @@ export class Tile {
      this.quality=operation.quality;this.page.syncControls(this.quality,this.recording);this.updateButtons();
     }
     return reply;
-   },cameraMicrophone:async(_c,id,packet)=>{
+   },cameraMicrophone:async(_c,id,packets)=>{
     const revision=Number(id);
     if(revision!==this.revision||this.disposed||!this.actions.microphone)throw Error('对讲连接已关闭。');
-    await this.actions.microphone(revision,packet);
+    await this.actions.microphone(revision,packets);
    },
    cameraScreenshot:(_c,_id,png)=>this.actions.screenshot(this.revision,png),
   },issue=>this.fail(issue));
