@@ -108,7 +108,7 @@ impl SystemVault {
 }
 impl Vault for SystemVault {
     fn read(&self, id: &str) -> Result<Zeroizing<Vec<u8>>> {
-        Self::entry(id)?.get_secret().map_err(|_| auth_error())
+        Self::entry(id)?.get_secret().map_err(|_| auth_error()).map(Into::into)
     }
     fn write(&self, id: &str, bytes: &[u8]) -> Result<()> {
         Self::entry(id)?.set_secret(bytes).map_err(|_| auth_error())
