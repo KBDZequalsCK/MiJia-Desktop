@@ -11861,6 +11861,9 @@ function mock(sampleB64){
  addEventListener('error',e=>fixtureErrors.push(e.message));
  addEventListener('unhandledrejection',e=>fixtureErrors.push(String(e.reason?.message??e.reason)));
  window.dragPoints=[];window.actions=[];window.q=s=>document.querySelector(s);
+ window.toolClicks=[];window.disabledHistory=[];
+ addEventListener('click',e=>{const b=e.target instanceof Element?e.target.closest('.monitor-tile-tools button'):null;if(b)toolClicks.push({label:b.ariaLabel,disabled:b.disabled,t:Math.round(performance.now())});},true);
+ new MutationObserver(list=>{for(const m of list){const b=m.target;disabledHistory.push({label:b.ariaLabel,was:m.oldValue!==null,now:b.disabled,t:Math.round(performance.now())});}}).observe(document,{subtree:true,attributes:true,attributeFilter:['disabled'],attributeOldValue:true});
  let next=1,pin=true,full=false,streamRevision=1;
  const events=[{state:'shared-live'},{state:'authenticated'}];
  window.disconnect=()=>events.push({state:'error',error:{kind:'videoConnection',message:'mock-only',retryable:true}});
@@ -11963,7 +11966,12 @@ try{
  await check('second contact cancels window drag',"dragPoints.at(-1).phase==='cancel'");
  await touch('Start',80);await touch('Move',112);await touch('Cancel');
  await check('pointercancel terminates only its own drag',"dragPoints.filter(p=>p.phase==='cancel').length===2");
- await tap();await tap();await delay(280);
+ const quickTap=async()=>{
+  await client.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:80,y:78}]});
+  await client.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ };
+ await quickTap();await quickTap();
+ await until(client,"!!q('[data-wall-fullscreen]')",30);
  await check('double tap enters fullscreen without showing controls',"!!q('[data-wall-fullscreen]')&&!q('[data-tools-active]')");
  await touch('Start',80);await touch('Move',138);await touch('End');
  await check('fullscreen swiping never moves window',"dragPoints.filter(p=>p.phase==='start').length===3");
@@ -12012,21 +12020,27 @@ try{
  await until(client,"actions.includes('quality')&&q('.monitor-name').textContent.includes('副镜头')",40);
  await check('quality and camera lens switch',"actions.includes('quality')&&q('.monitor-name').textContent.includes('副镜头')");
  await until(client,"[...document.querySelectorAll('.monitor-tile video')].length>0&&[...document.querySelectorAll('.monitor-tile video')].every(v=>v.readyState>=2&&v.videoWidth===640&&v.videoHeight===360&&!v.error)",80);
- await client.evaluate("q('.monitor-tile-tools button:nth-child(2)').click()");
- await until(client,"actions.includes('shot')",40);
+ // Click only while the mock transport proves the command was never submitted, so a transient
+ // hasMediaFrame dip cannot swallow the test's sole click and a submitted toggle is never replayed.
+ const pressUntil=(selector,submitted,ready,attempts=40)=>until(client,`(()=>{
+  if(${submitted})return ${ready};
+  const b=q(${JSON.stringify(selector)});if(b&&!b.disabled)b.click();return false;
+ })()`,attempts);
+ const shotButton='.monitor-tile-tools button:nth-child(2)',recordButton='.monitor-tile-tools button:nth-child(3)';
+ await pressUntil(shotButton,"actions.includes('shot')","actions.includes('shot')");
  await check('screenshot',"actions.includes('shot')&&window.lastShotLength>4000");
- await until(client,"!q('.monitor-tile-tools button:nth-child(2)').disabled&&!q('.monitor-tile-tools button:nth-child(3)').disabled",40);
- await client.evaluate("q('.monitor-tile-tools button:nth-child(3)').click()");
- await until(client,"actions.includes('record')&&!q('.monitor-recording-mark').hidden",40);
+ await until(client,`!q('${shotButton}').disabled&&!q('${recordButton}').disabled`,40);
+ await pressUntil(recordButton,"actions.includes('record')","actions.includes('record')&&!q('.monitor-recording-mark').hidden");
  await delay(3300);
  await check('recording keeps controls visible',"actions.includes('record')&&!q('.monitor-recording-mark').hidden&&getComputedStyle(q('.monitor-tile-tools')).visibility==='visible'");
  await client.evaluate("window.savedCount=0; q('.device-stage').addEventListener('camera-recording-saved',()=>savedCount++); failSegment()");
  await until(client,"q('.monitor-recording-mark').hidden&&!!q('button[data-recording=false]:enabled')",40);
  await check('a partial recording on a segment failure never emits a saved event or success toast',
   "savedCount===0&&![...document.querySelectorAll('.camera-media-toast')].some(node=>node.textContent.includes('录像已保存'))");
- await client.evaluate("q('.monitor-tile-tools button:nth-child(3)').click()");
- await until(client,"!q('.monitor-recording-mark').hidden",30);
- await client.evaluate("q('.monitor-tile-tools button:nth-child(3)').click()");
+ const beforeStart=await client.evaluate("actions.filter(a=>a==='record').length");
+ await pressUntil(recordButton,`actions.filter(a=>a==='record').length>${beforeStart}`,"!q('.monitor-recording-mark').hidden",30);
+ const beforeStop=await client.evaluate("actions.filter(a=>a==='record').length");
+ await pressUntil(recordButton,`actions.filter(a=>a==='record').length>${beforeStop}`,"actions.filter(a=>a==='record').length>"+beforeStop,30);
  await delay(160);
  await client.evaluate("q('.monitor-tile-tools button').click()");
  await delay(180);
@@ -12052,7 +12066,7 @@ try{
  await check('only explicit retry, no repeated transfer',"actions.filter(a=>a==='retry').length===1&&actions.filter(a=>a==='ready').length===1");
  await check('no unexpected IPC or errors','fixtureErrors.length===0');
 } catch(error){
- console.error(await client.evaluate("({errors:window.fixtureErrors,actions:window.actions,body:document.body.innerText,html:document.querySelector('.monitor-tile')?.outerHTML.slice(0,550),buttons:[...document.querySelectorAll('.monitor-tile-tools button,.mini-top button')].map(b=>[b.ariaLabel,b.disabled,b.getAttribute('aria-busy'),b.getBoundingClientRect().toJSON()]),videos:[...document.querySelectorAll('video')].map(v=>({inTile:!!v.closest('.monitor-tile'),parent:v.parentElement?.className,readyState:v.readyState,width:v.videoWidth,height:v.videoHeight,error:v.error&&{code:v.error.code,message:v.error.message},currentTime:v.currentTime,duration:v.duration,paused:v.paused,src:v.src.slice(0,50),buffered:v.buffered.length?[v.buffered.start(0),v.buffered.end(v.buffered.length-1)]:[]}))})"));
+ console.error(await client.evaluate("({errors:window.fixtureErrors,actions:window.actions,toolClicks:window.toolClicks,disabledHistory:window.disabledHistory.slice(-60),body:document.body.innerText,html:document.querySelector('.monitor-tile')?.outerHTML.slice(0,550),buttons:[...document.querySelectorAll('.monitor-tile-tools button,.mini-top button')].map(b=>[b.ariaLabel,b.disabled,b.getAttribute('aria-busy'),b.getBoundingClientRect().toJSON()]),videos:[...document.querySelectorAll('video')].map(v=>({inTile:!!v.closest('.monitor-tile'),parent:v.parentElement?.className,readyState:v.readyState,width:v.videoWidth,height:v.videoHeight,error:v.error&&{code:v.error.code,message:v.error.message},currentTime:v.currentTime,duration:v.duration,paused:v.paused,src:v.src.slice(0,50),buffered:v.buffered.length?[v.buffered.start(0),v.buffered.end(v.buffered.length-1)]:[]}))})"));
  throw error;
 }finally{
  client.close();await fs.writeFile(process.argv[2],JSON.stringify({checks}));

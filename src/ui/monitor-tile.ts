@@ -63,7 +63,7 @@ export class Tile {
  private tools=element('div','monitor-tile-tools camera-toolbar-motion');private qualityMenu=element('div','monitor-quality-menu');private recordingMark=element('span','monitor-recording-mark','正在录制');
  private closeQualityListeners?:()=>void;
  private talkingMark=cameraTalkingStatus('monitor-talking-mark');
- private pendingQuality?:string;private qualityWriting=false;private quality='sd';private qualities:CameraFeatures['qualities']=[];private recording=false;private busy=false;private actionEpoch=0;
+ private pendingQuality?:string;private qualityWriting=false;private quality='sd';private qualities:CameraFeatures['qualities']=[];private recording=false;private busy=false;private actionEpoch=0;private frameButtonsKeyValue='';
  get blocksSuspension():boolean{return this.resourcePaused?this.protectedWork:this.recording||this.busy||this.qualityWriting||this.page.blocksSuspension;}
  private resourcePaused=false;
  private presentationHidden=false;
@@ -314,6 +314,10 @@ export class Tile {
   const markHost=secondaryRecording?this.secondView!.root:this.root;
   if(this.recordingMark.parentElement!==markHost)markHost.append(this.recordingMark);
   this.recordingMark.hidden=!this.recording||this.isBorrowed;
+  this.frameButtonsKeyValue=this.frameButtonsKey();
+ }
+ private frameButtonsKey():string{
+  return `${this.root.dataset.playing==='true'&&!this.failed}:${hasMediaFrame(this.page.primaryVideo)}:${this.page.hasDecodedVideo}:${hasMediaFrame(this.page.monitorSecondaryVideo)}`;
  }
  private get secondaryRecording():boolean{
   return !!this.secondView&&this.recording&&this.page.controls.recordingLens===this.secondaryLens?.id;
@@ -426,10 +430,11 @@ export class Tile {
   if(lensId!==this.page.primaryLensId){
    if(this.secondView)this.updateSecondaryFrame();
    else if(!this.page.primaryFramePresented)this.state.hidden=true;
-   return;
+  }else{
+   if(this.actions.mini&&this.miniLensLabelId!==lensId)this.updateLabels();
+   this.paintPrimaryFrame();
   }
-  if(this.actions.mini&&this.miniLensLabelId!==lensId)this.updateLabels();
-  this.paintPrimaryFrame();
+  if(this.frameButtonsKey()!==this.frameButtonsKeyValue)this.updateButtons();
  }
  private updateSecondaryFrame():void{
   if(!this.secondView)return;

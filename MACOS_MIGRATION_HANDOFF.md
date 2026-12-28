@@ -1,6 +1,6 @@
 # macOS 精简交接
 
-更新于 2026-12-28。本文供下一次对话或 agent 接续当前工作区；所有改动都在工作区中，尚未提交。
+更新于 2026-12-28。本文供下一次对话或 agent 接续当前工作区。macOS 精简与发布归属改动已提交并推送到 `origin`（`KBDZequalsCK/MiJia-Desktop`）的 `main`；本文只记录最新状态。
 
 ## 目标与边界
 
@@ -14,14 +14,17 @@
 | 项目 | 现状 |
 | --- | --- |
 | 平台 | 仅 macOS 12+；Intel（`macos-x64`）与 Apple Silicon（`macos-arm64`）构建脚本齐备 |
-| 已发布资产 | GitHub release `v0.1.10` 只含 **x64** 的 DMG 与 `.app.tar.gz`；arm64 尚未发布，下载页因此只列 Intel 包 || 仓库归属 | 全部指向 `KBDZequalsCK/MiJia-Desktop`；上游 `ALittlePandaMan/mijia-desktop` 仅保留致谢与独立插件仓库引用 |
-| 发布标签 | 统一为 `v<package.json 版本>`（即 `v0.1.10`），与 `release.yml` 触发条件和 `scripts/publish-release.mjs` 一致 |
+| 已发布资产 | GitHub release `v0.1.10` 只含 **x64** 的 DMG 与 `.app.tar.gz`；arm64 尚未发布，下载页因此只列 Intel 包 |
+| 仓库归属 | 项目仓库、发布、下载、CI 守卫与 Pages 全部指向 `KBDZequalsCK/MiJia-Desktop`；上游 `ALittlePandaMan/mijia-desktop` 仅保留致谢、上游 issues 入口与独立插件仓库引用（remote `upstream` 只读保留，**不要向 `upstream` 推送**） |
+| 发布标签规则 | 代码与网站只接受 `v<package.json 版本>`（当前版本 `0.1.10`，即 `v0.1.10`），与 `release.yml` 触发条件和 `scripts/publish-release.mjs` 一致；旧标签 `v0.1.10-macos` 已删除 |
+| 标签指向与 Release 资产 | `v0.1.10` 标签刻意保持在 `7ec94f9`，而 Release 资产是后来基于 `882d311` 本地正式签名构建并手动 `--clobber` 上传的包。不要把 `v0.1.10` 移到当前 `main`：移动/重推 tag 会触发 `release.yml`，其 `HEAD == origin/main` 校验与 `--clobber` 上传会构建 CI 包并覆盖本地签名资产 |
+| GitHub Pages | 已开启 `build_type=workflow` 并上线：`https://kbdzequalsck.github.io/MiJia-Desktop/`（`/`、`/download/`、`/guide/`、`/en/`、`/demo/index.html`、`/sitemap.xml` 实测 200，无上游站点残留） |
 | 调试构建 | `src-tauri/target/debug/bundle/macos/米家Desktop.app`（ad-hoc 签名，`LSMinimumSystemVersion` 12.0） |
 | 正式构建 | `src-tauri/target/x86_64-apple-darwin/release/bundle/macos/米家Desktop.app`（`Mijia Desktop Local Signing` 证书签名） |
 | 可分发包 | `releases/macos-x64/`：两个安装包 + `build.json` + `SHA256SUMS` + `SHA256.json`（已作为 release 资产上传） |
 | `/Applications` | `米家Desktop.app` 是指向正式构建目录的 Finder 别名，随重新构建自动指向新版本；不要拷贝或替换它 |
 
-未提交、未推送任何源码改动；仅按用户要求统一了发布标签并上传了构建产物。
+已推送到 `origin/main` 的提交：`882d311`（整体迁移）、`c51d9ab`（`website/app/stats-snapshot.ts` 显式类型，修复空 `downloads` 被推断为 `never[]` 导致网站 CI `tsc` 失败）、`a65010a`（网站直接发布本仓库 Pages，Pages 已上线且 Website workflow 通过）。
 
 ## 已完成的主要改动
 
@@ -78,7 +81,7 @@
 - `website/app/release.ts`：`project` 改为 `KBDZequalsCK/MiJia-Desktop`；标签规则收敛为 `v<版本>`；资产名按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，与 `scripts/release-platforms.mjs` 产出的文件名一致。资产名与标签解耦，因此标签改名不会让下载链接失配。
 - 同步改到本仓库：应用内「GitHub」与「更新日志」入口（`src-tauri/src/app_runtime.rs`）、发布说明文档链接（`scripts/publish-release.mjs`）、示例快照来源（`scripts/export-showcase.mjs`）、网站 CI 守卫（`.github/workflows/website.yml` 四处）、SEO 作者与 `sameAs`（`website/app/seo.ts`）、页脚开发者署名（`website/app/site-footer.tsx`）、首页开源文案（`website/app/promo.tsx`）、`llms.txt` 仓库与文档链接、品牌图标来源标注（`website/public/brand-icon-provenance.json`）、反馈页与 VPS 同步的旧链接（`website/feedback/public/entry.js`、`website/deploy/vps/sync.py` 及其测试）、IndexNow 测试夹具、README 文档链接、插件开发技能文档的源码链接。
 - **保留指向旧仓库的地方属于正确的归属或独立仓库**：README 的「基于…二次开发」与致谢、上游 issues 反馈入口、`docs/PLUGIN_PUBLISHING.md` 与插件目录仓库（`mijia-desktop-plugin-registry`）、MCHOSE HUB 插件仓库、`website/public/licenses/THIRD_PARTY_NOTICES.md` 的示例 UI 上游来源声明、插件测试里的仓库名桩数据。
-- **标签统一**：历史 release 用的是 `v0.1.10-macos`，与流水线约定（`v${version}`）、`scripts/version.mjs` 的版本检查、以及 `website/app/notes.ts` 的 `v`+版本 匹配规则都冲突——后者会让网站更新日志页不显示 0.1.10 条目。已改为唯一标签 `v0.1.10`（旧的 `v0.1.10-macos` git tag 已删除，仓库中只剩一个标签），并重新上传构建产物：`mijia-desktop-v0.1.10-macos-x64.dmg`、`.app.tar.gz`、`SHA256SUMS`、`SHA256.json`、`build.json`（`build.json` 的 commit 为 `518cfba1`，SHA256 文件按 `scripts/release-artifacts.mjs` 的格式生成）。`website/app/release.ts` 的标签规则同步收敛为只接受 `v<版本>`，资产名仍按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，因此标签改名不会让下载链接失配。
+- **标签统一**：历史 release 用的是 `v0.1.10-macos`，与流水线约定（`v${version}`）、`scripts/version.mjs` 的版本检查、以及 `website/app/notes.ts` 的 `v`+版本 匹配规则都冲突——后者会让网站更新日志页不显示 0.1.10 条目。已改为唯一标签 `v0.1.10`（旧的 `v0.1.10-macos` git tag 已删除，仓库中只剩一个标签），并重新上传构建产物：`mijia-desktop-v0.1.10-macos-x64.dmg`、`.app.tar.gz`、`SHA256SUMS`、`SHA256.json`、`build.json`（`build.json` 的 commit 为 `882d31188ecfcfa3200bd8cc769ab938a4a9bc96`（`unsignedLocal: false`）。实测字节数与 SHA256：DMG 29813937 字节 / `10a1abbe890e995cbf4510c1ccf14368571037836aaea6c5ce9234a9ebfb83ff`；`.app.tar.gz` 29920453 字节 / `bf1a35f39447b6cb14fec0d9d61a177307c82b347b599b24a745164ae8a8f67d`（下载回本地后与 `SHA256SUMS` 逐一比对一致））。`website/app/release.ts` 的标签规则同步收敛为只接受 `v<版本>`，资产名仍按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，因此标签改名不会让下载链接失配。
 - 标签统一的连带修复：网站更新日志页此前因 `snapshot.published` 只有 `v0.1.10-macos` 而匹配不到 `v0.1.10`，0.1.10 的中英文条目都不显示；现在快照为 `published: ["v0.1.10"]`，两页均正常显示。
 - 文案随之更正：README（中英）说明本仓库已发布 GitHub Release、当前 `v0.1.10` 为 Intel（x64）构建；`llms.txt`、SEO 描述与首页开源文案改为"按 Mac 处理器提供安装包"，不再宣称已同时提供两种架构的发布包。
 - **GitHub Pages 部署**：网站已改部署到本仓库的 Pages（`https://kbdzequalsck.github.io/MiJia-Desktop/`，已在 GitHub 开启 `build_type=workflow`）。`seo.ts` 的站点根地址按 `NEXT_PUBLIC_SITE_ORIGIN`（默认 `https://kbdzequalsck.github.io`）与 `NEXT_PUBLIC_SITE_BASE_PATH` 拼接；CI 设置 `NEXT_PUBLIC_SITE_BASE_PATH=/MiJia-Desktop`，`upload-pages-artifact` 直接上传完整导出 `website/out`，不再走上游的跳转壳、VPS 同步打包与 IndexNow 推送（`indexnow` job 已移除，`pages-redirects`/`package-vps-site` 脚本与其单元测试仍保留）。问题反馈链接改指本仓库 GitHub Issues（上游反馈服务只接受上游域名来源）。另新增 `website/app/stats-snapshot.ts` 为 `github-stats.json` 显式声明类型，避免空 `downloads` 被推断为 `never[]` 导致 CI 的 `tsc` 失败。
@@ -89,7 +92,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| 前端 `npm test` | 99 个文件，1451 项通过 |
+| 前端 `npm test` | 100 个文件，1453 项通过（新增 `src/ui/monitor-tile.test.ts` 2 项回归测试） |
 | 前端 `npm run check` | 零类型错误 |
 | Rust `cargo test --locked --lib` | 893 项通过，13 项按条件忽略 |
 | Rust `cargo check --locked --all-targets` | 通过 |
@@ -110,6 +113,17 @@
 | 正式 `.app` | `codesign --verify --deep --strict` 通过，签名身份 `Mijia Desktop Local Signing` |
 
 `check-production-boundary.mjs` 已增加 `existsSync` 判断，以便正确处理 Git 索引中已删除的路径。
+
+## 小窗截图/录像按钮偶发卡死的真实缺陷修复（已修复并验证）
+
+在排查完整 macOS CI `check-camera-mini.mjs` 不稳定失败时定位并修复了一个真实产品缺陷（`src/ui/monitor-tile.ts`）：
+
+- **根因**：小窗（mini）中 `Tile.update()` 只在 `play()` 时调用一次，按钮可用性依赖 `updateButtons()`。`paintPrimaryFrame()` 原先只在 `!ready || changed`（首次出帧或分辨率变化）时才调用 `updateButtons()`。切换镜头或切换画质时解码器重建、`hasMediaFrame` 短暂为假，若 `updateButtons()` 恰好在此期间执行（例如截图 `perform()` 的 `finally`），`截图`/`录像` 按钮被禁用；随后同分辨率画面恢复时 `updateButtons()` 不再触发，两个按钮永久卡死在禁用态（此时视频实际 `readyState=4` 正常播放）。
+- **修复**：`Tile` 记录上次 `updateButtons()` 时的媒体可用性指纹 `frameButtonsKey()`（`playing`、主视频 `hasMediaFrame`、`hasDecodedVideo`、副视频 `hasMediaFrame`）；`onFrame` 对任意镜头帧都在指纹变化时调用 `updateButtons()`，不变时不产生额外 DOM 写入。按钮状态与画面实际可用性保持一致（AGENTS 的同一帧状态一致性要求）。
+- **测试**：
+  - 新增 `src/ui/monitor-tile.test.ts` 两项单元测试（已验证旧代码红、新代码绿）。
+  - `scripts/check-camera-mini.mjs`：双击改为无内部 sleep 的 `quickTap` 并 `until` 等待全屏（原 `tap()` 每次自带 `delay(35)`，CI 负载高时两次抬起间隔超 `DOUBLE_TAP_MS=300` 变成两次单击）；截图/录像点击改为 `pressUntil`——只在 mock 传输层记录证明命令**从未提交**且按钮可用时补点，绝不重放已提交命令，也不多点一次关闭录像；失败日志附带 `toolClicks` 与 `disabledHistory` 便于定位。
+  - 验证结果：CI 同组 `check-camera-mini.mjs`（26 项）+ `check-lifecycle-browser.mjs`（171 项）一起通过；`check-camera-mini.mjs` 连续 10 次全过；`npm test`（1453 项）、`tsc`、`source:check`、`distribution-files.test.mjs`、`git diff --check` 均通过。
 
 ## 复跑指引
 
@@ -159,8 +173,6 @@ PATH="$HOME/.cargo/bin:$PATH" bash scripts/build-macos.sh                    # �
 
 ## 工作区注意事项
 
-- 当前 diff 很大（806 文件），删除主要集中在已移除功能、图标和生成许可副本；先用 `git diff --stat` 和目录汇总复核。
-- `.gitignore` 在最初任务前已有用户改动，不要恢复或覆盖该改动。
+- 用户当前运行的 App 是构建产物的替身（`/Applications/米家Desktop.app` 指向 `src-tauri/target/x86_64-apple-darwin/release/bundle/macos/米家Desktop.app`）：不要挂载或安装 DMG，不要往 `/Applications` 拷贝，也不要启动或替换正在运行的 App；打包复核只做静态 `.app` 检查与 `codesign --verify`。
+- 本机 `/etc/hosts` 被 Steam++ 写入，把 `github.com` 等指向 `127.0.0.1`（Steam++ 在 443 监听转发）。`gh api` / `gh run` 经 Steam++ 可用，但 `git push` 走 `github.com` 会超时。**不要修改 `/etc/hosts`，不要结束 Steam++ 进程**。已验证的推送方法：用 `nslookup github.com 223.5.5.5` 取真实 IP，在本机临时起一个只转发 CONNECT 到该真实 IP:443 的 HTTP 代理，执行 `git -c http.proxy=http://127.0.0.1:<port> push origin main`（只推 `origin`，绝不推 `upstream`），完成后关闭临时代理。
 - `dist/`、`.cache/`、`.tools/`、网站构建输出和 Rust 编译缓存可以重新生成；不要把它们当作源码证据提交。
-- 用户当前运行的 App 是构建产物的替身：不要挂载或安装 DMG，不要往 `/Applications` 拷贝，也不要启动或替换正在运行的 App；打包复核只做静态 `.app` 检查与 `codesign --verify`。
-- 本轮已按用户要求统一发布标签并上传构建产物；源码提交与推送仍需用户明确指示，执行前先展示验证结果与剩余限制。
