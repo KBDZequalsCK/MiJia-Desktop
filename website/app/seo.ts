@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import githubStats from '../data/github-stats.json';
+import githubStats from './stats-snapshot';
 import { latestReleasePage, repository } from './release';
 
 export const homepage = 'https://mijia.panda626.site/';

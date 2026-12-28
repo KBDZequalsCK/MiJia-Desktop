@@ -7,7 +7,7 @@ import Icon, {type Glyph} from './site-icon';
 import SiteFooter from './site-footer';
 import GithubStats from './github-stats';
 import {siteAsset} from './site-path';
-import githubStats from '../data/github-stats.json';
+import githubStats from './stats-snapshot';
 import {repository} from './release';
 
 const supportedSystems = (['macOS'] as const)

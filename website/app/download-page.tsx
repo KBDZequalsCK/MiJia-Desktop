@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import snapshot from '../data/github-stats.json';
+import snapshot from './stats-snapshot';
 import Icon from './site-icon';
 import {siteAsset} from './site-path';
 import {desktopRelease, latestReleaseEndpoint, latestReleasePage, releasesPage, type DesktopRelease, type Download} from './release';

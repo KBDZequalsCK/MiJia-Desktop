@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
-import snapshot from '../data/github-stats.json';
+import snapshot from './stats-snapshot';
 
 // English highlights follow the same public release list and dates as the Chinese notes.
 const highlights: Record<string, string[]> = {
