@@ -19,7 +19,7 @@
 | 发布标签规则 | 代码与网站只接受 `v<package.json 版本>`（当前版本 `0.1.10`，即 `v0.1.10`），与 `release.yml` 触发条件和 `scripts/publish-release.mjs` 一致；旧标签 `v0.1.10-macos` 已删除 |
 | 标签指向与 Release 资产 | `v0.1.10` 标签刻意保持在 `7ec94f9`，而 Release 资产是后来基于 `882d311` 本地正式签名构建并手动 `--clobber` 上传的包。不要把 `v0.1.10` 移到当前 `main`：移动/重推 tag 会触发 `release.yml`，其 `HEAD == origin/main` 校验与 `--clobber` 上传会构建 CI 包并覆盖本地签名资产 |
 | GitHub Pages | 已开启 `build_type=workflow` 并上线：`https://kbdzequalsck.github.io/MiJia-Desktop/`（`/`、`/download/`、`/guide/`、`/en/`、`/demo/index.html`、`/sitemap.xml` 实测 200，无上游站点残留） |
-| 调试构建 | `src-tauri/target/debug/bundle/macos/米家Desktop.app`（ad-hoc 签名，`LSMinimumSystemVersion` 12.0） |
+| 调试构建 | 已随磁盘清理删除（`target/debug` 与 `target/x86_64-apple-darwin/debug` 已清空）；需要时运行 `PATH="$HOME/.cargo/bin:$PATH" npm run tauri -- build --debug --bundles app` 重建（ad-hoc 签名） |
 | 正式构建 | `src-tauri/target/x86_64-apple-darwin/release/bundle/macos/米家Desktop.app`（`Mijia Desktop Local Signing` 证书签名） |
 | 可分发包 | `releases/macos-x64/`：两个安装包 + `build.json` + `SHA256SUMS` + `SHA256.json`（已作为 release 资产上传） |
 | `/Applications` | `米家Desktop.app` 是指向正式构建目录的 Finder 别名，随重新构建自动指向新版本；不要拷贝或替换它 |
@@ -81,7 +81,7 @@
 - `website/app/release.ts`：`project` 改为 `KBDZequalsCK/MiJia-Desktop`；标签规则收敛为 `v<版本>`；资产名按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，与 `scripts/release-platforms.mjs` 产出的文件名一致。资产名与标签解耦，因此标签改名不会让下载链接失配。
 - 同步改到本仓库：应用内「GitHub」与「更新日志」入口（`src-tauri/src/app_runtime.rs`）、发布说明文档链接（`scripts/publish-release.mjs`）、示例快照来源（`scripts/export-showcase.mjs`）、网站 CI 守卫（`.github/workflows/website.yml` 四处）、SEO 作者与 `sameAs`（`website/app/seo.ts`）、页脚开发者署名（`website/app/site-footer.tsx`）、首页开源文案（`website/app/promo.tsx`）、`llms.txt` 仓库与文档链接、品牌图标来源标注（`website/public/brand-icon-provenance.json`）、反馈页与 VPS 同步的旧链接（`website/feedback/public/entry.js`、`website/deploy/vps/sync.py` 及其测试）、IndexNow 测试夹具、README 文档链接、插件开发技能文档的源码链接。
 - **保留指向旧仓库的地方属于正确的归属或独立仓库**：README 的「基于…二次开发」与致谢、上游 issues 反馈入口、`docs/PLUGIN_PUBLISHING.md` 与插件目录仓库（`mijia-desktop-plugin-registry`）、MCHOSE HUB 插件仓库、`website/public/licenses/THIRD_PARTY_NOTICES.md` 的示例 UI 上游来源声明、插件测试里的仓库名桩数据。
-- **标签统一**：历史 release 用的是 `v0.1.10-macos`，与流水线约定（`v${version}`）、`scripts/version.mjs` 的版本检查、以及 `website/app/notes.ts` 的 `v`+版本 匹配规则都冲突——后者会让网站更新日志页不显示 0.1.10 条目。已改为唯一标签 `v0.1.10`（旧的 `v0.1.10-macos` git tag 已删除，仓库中只剩一个标签），并重新上传构建产物：`mijia-desktop-v0.1.10-macos-x64.dmg`、`.app.tar.gz`、`SHA256SUMS`、`SHA256.json`、`build.json`（`build.json` 的 commit 为 `882d31188ecfcfa3200bd8cc769ab938a4a9bc96`（`unsignedLocal: false`）。实测字节数与 SHA256：DMG 29813937 字节 / `10a1abbe890e995cbf4510c1ccf14368571037836aaea6c5ce9234a9ebfb83ff`；`.app.tar.gz` 29920453 字节 / `bf1a35f39447b6cb14fec0d9d61a177307c82b347b599b24a745164ae8a8f67d`（下载回本地后与 `SHA256SUMS` 逐一比对一致））。`website/app/release.ts` 的标签规则同步收敛为只接受 `v<版本>`，资产名仍按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，因此标签改名不会让下载链接失配。
+- **标签统一**：历史 release 用的是 `v0.1.10-macos`，与流水线约定（`v${version}`）、`scripts/version.mjs` 的版本检查、以及 `website/app/notes.ts` 的 `v`+版本 匹配规则都冲突——后者会让网站更新日志页不显示 0.1.10 条目。已改为唯一标签 `v0.1.10`（旧的 `v0.1.10-macos` git tag 已删除，仓库中只剩一个标签），并重新上传构建产物：`mijia-desktop-v0.1.10-macos-x64.dmg`、`.app.tar.gz`、`SHA256SUMS`、`SHA256.json`、`build.json`（随后已重新构建并上传包含小窗按钮修复的正式签名包：`build.json` 的 commit 为 `44f9d3fe65cc08a3fe4100f7c01cdfe083839168`（`unsignedLocal: false`）。实测字节数与 SHA256：DMG 29814039 字节 / `25b236a7babc97dbe2f3c4b69d18fe900faf69ea851ac8d79fc0b22ae197ee6c`；`.app.tar.gz` 29920779 字节 / `f5bcc56aaafd8592125b166d74fcc7dec8c319eb0b1cd69cf53d6951b0f18263`（上传后重新下载回本地与 `SHA256SUMS` 逐一比对一致））。`website/app/release.ts` 的标签规则同步收敛为只接受 `v<版本>`，资产名仍按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，因此标签改名不会让下载链接失配。
 - 标签统一的连带修复：网站更新日志页此前因 `snapshot.published` 只有 `v0.1.10-macos` 而匹配不到 `v0.1.10`，0.1.10 的中英文条目都不显示；现在快照为 `published: ["v0.1.10"]`，两页均正常显示。
 - 文案随之更正：README（中英）说明本仓库已发布 GitHub Release、当前 `v0.1.10` 为 Intel（x64）构建；`llms.txt`、SEO 描述与首页开源文案改为"按 Mac 处理器提供安装包"，不再宣称已同时提供两种架构的发布包。
 - **GitHub Pages 部署**：网站已改部署到本仓库的 Pages（`https://kbdzequalsck.github.io/MiJia-Desktop/`，已在 GitHub 开启 `build_type=workflow`）。`seo.ts` 的站点根地址按 `NEXT_PUBLIC_SITE_ORIGIN`（默认 `https://kbdzequalsck.github.io`）与 `NEXT_PUBLIC_SITE_BASE_PATH` 拼接；CI 设置 `NEXT_PUBLIC_SITE_BASE_PATH=/MiJia-Desktop`，`upload-pages-artifact` 直接上传完整导出 `website/out`，不再走上游的跳转壳、VPS 同步打包与 IndexNow 推送（`indexnow` job 已移除，`pages-redirects`/`package-vps-site` 脚本与其单元测试仍保留）。问题反馈链接改指本仓库 GitHub Issues（上游反馈服务只接受上游域名来源）。另新增 `website/app/stats-snapshot.ts` 为 `github-stats.json` 显式声明类型，避免空 `downloads` 被推断为 `never[]` 导致 CI 的 `tsc` 失败。
@@ -109,7 +109,7 @@
 | 独立脚本 `check-feedback-guide.mjs` | 通过 |
 | 网站 `check`、`build`、`demo:check`、`indexnow:test`（6 项）、`demo:cards:check` | 通过；sitemap 15 条，`/widgets/` 不再导出 |
 | 源码、能力矩阵、分发文件、生产边界、版本检查 | 通过；设备绑定未变化 |
-| 调试 `.app` | `codesign --verify --deep --strict` 通过，ad-hoc 签名，最低系统版本 12.0 |
+| 调试 `.app` | 构建期曾通过 `codesign --verify --deep --strict`（ad-hoc 签名，最低系统版本 12.0）；现已随 debug 缓存清理删除 |
 | 正式 `.app` | `codesign --verify --deep --strict` 通过，签名身份 `Mijia Desktop Local Signing` |
 
 `check-production-boundary.mjs` 已增加 `existsSync` 判断，以便正确处理 Git 索引中已删除的路径。
@@ -171,6 +171,13 @@ PATH="$HOME/.cargo/bin:$PATH" bash scripts/build-macos.sh                    # �
 - 历史版本日志（`website/app/notes.ts` 的 0.1.0–0.1.9、`CHANGELOG.md`）按 AGENTS 要求保留原平台事实，不改写为 macOS-only。
 - Rust 仍有既有的未使用导入/测试名警告（`cargo test` 输出 11 条），未在平台精简任务中顺带修复。
 - `cfg(windows)` 之外的跨平台共享分支（如 `plugins/contract` 的 Windows 相关枚举）保留，因插件契约需兼容既有插件。
+
+## 本机磁盘清理与缓存注意事项（2026-12-28）
+
+- 已清理约 35 GB（32.9 GiB）本机空间：`src-tauri/target/debug`（约 30 GB）、`src-tauri/target/x86_64-apple-darwin/debug`（约 0.8 GB）、`website/.next` 与 `website/out`、`.cache` 下历史浏览器回归日志，以及系统临时目录 `$TMPDIR` 中残留的 49 个 `mijia-offline-browser-*` Chrome profile（2.3 GB）和 `mijia-desktop-options-*` 测试临时目录（69 MB）。
+- **保留** `src-tauri/target/release`（约 558 MB）：Cargo 在 `--target x86_64-apple-darwin` 时仍把宿主 proc-macro（如 `serde_derive` 的 `.dylib`）放在这里。曾因编译中途删除它导致后续 bin 编译报 `E0463: can't find crate for serde_derive`（当时 lib 已把 dylib 映射进内存所以编完，后续新起的 bin 进程找不到磁盘文件）。**绝不要在 `cargo`/`tauri build` 运行期间清理任何 `target/` 子目录。**
+- 保留正式 release 目标缓存 `src-tauri/target/x86_64-apple-darwin/release`（约 1.9 GB），其中 `bundle/macos/米家Desktop.app` 是 `/Applications/米家Desktop.app` Finder 别名指向的最新本地证书签名包（`Authority=Mijia Desktop Local Signing`，`codesign --verify --deep --strict` 与生产边界检查均通过，构建 commit 为 `44f9d3f`）。构建过程只原地更新该 `.app`，未拷贝或修改 `/Applications` 别名，未启动或替换运行进程。
+- `scripts/check-browser.mjs` 已修复临时 Chrome profile 泄漏（此前每次运行残留一个目录到 `$TMPDIR`）：`finally` 中关闭浏览器连接、等待 Vite/Chrome 退出（3 秒兜底 SIGKILL）后删除 `profile`。实测连跑后 `$TMPDIR` 中 `mijia-offline-browser-*` 残留数为 0，测试 26/26 通过。
 
 ## 工作区注意事项
 

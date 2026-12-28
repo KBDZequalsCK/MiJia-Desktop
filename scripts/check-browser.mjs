@@ -80,5 +80,10 @@ if(results.some(r=>!r.complete))process.exitCode=1;
 }finally{
  try{await browserConnection?.call('Browser.close');}catch{}
  browserConnection?.close();
- for(const child of[browser,vite])if(child.exitCode===null)child.kill();
+ await Promise.all([browser,vite].filter(child=>child.exitCode===null).map(child=>new Promise(resolve=>{
+  const timer=setTimeout(()=>{try{child.kill('SIGKILL');}catch{}resolve();},3000);
+  child.once('exit',()=>{clearTimeout(timer);resolve();});
+  child.kill();
+ })));
+ await fs.rm(profile,{recursive:true,force:true,maxRetries:8,retryDelay:250}).catch(()=>{});
 }
