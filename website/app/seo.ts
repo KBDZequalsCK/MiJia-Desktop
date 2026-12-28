@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import githubStats from './stats-snapshot';
 import { latestReleasePage, repository } from './release';
 
-export const homepage = 'https://mijia.panda626.site/';
+export const siteOrigin = process.env.NEXT_PUBLIC_SITE_ORIGIN || 'https://kbdzequalsck.github.io';
+const basePath = process.env.NEXT_PUBLIC_SITE_BASE_PATH || '';
+export const homepage = `${siteOrigin}${basePath}/`;
 export const englishPage = homepage + 'en/';
 export const demoPage = homepage + 'demo/';
 export const baiduSiteVerification = 'codeva-guo2VT4FLW';

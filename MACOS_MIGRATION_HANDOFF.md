@@ -81,6 +81,7 @@
 - **标签统一**：历史 release 用的是 `v0.1.10-macos`，与流水线约定（`v${version}`）、`scripts/version.mjs` 的版本检查、以及 `website/app/notes.ts` 的 `v`+版本 匹配规则都冲突——后者会让网站更新日志页不显示 0.1.10 条目。已改为唯一标签 `v0.1.10`（旧的 `v0.1.10-macos` git tag 已删除，仓库中只剩一个标签），并重新上传构建产物：`mijia-desktop-v0.1.10-macos-x64.dmg`、`.app.tar.gz`、`SHA256SUMS`、`SHA256.json`、`build.json`（`build.json` 的 commit 为 `518cfba1`，SHA256 文件按 `scripts/release-artifacts.mjs` 的格式生成）。`website/app/release.ts` 的标签规则同步收敛为只接受 `v<版本>`，资产名仍按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，因此标签改名不会让下载链接失配。
 - 标签统一的连带修复：网站更新日志页此前因 `snapshot.published` 只有 `v0.1.10-macos` 而匹配不到 `v0.1.10`，0.1.10 的中英文条目都不显示；现在快照为 `published: ["v0.1.10"]`，两页均正常显示。
 - 文案随之更正：README（中英）说明本仓库已发布 GitHub Release、当前 `v0.1.10` 为 Intel（x64）构建；`llms.txt`、SEO 描述与首页开源文案改为"按 Mac 处理器提供安装包"，不再宣称已同时提供两种架构的发布包。
+- **GitHub Pages 部署**：网站已改部署到本仓库的 Pages（`https://kbdzequalsck.github.io/MiJia-Desktop/`，已在 GitHub 开启 `build_type=workflow`）。`seo.ts` 的站点根地址按 `NEXT_PUBLIC_SITE_ORIGIN`（默认 `https://kbdzequalsck.github.io`）与 `NEXT_PUBLIC_SITE_BASE_PATH` 拼接；CI 设置 `NEXT_PUBLIC_SITE_BASE_PATH=/MiJia-Desktop`，`upload-pages-artifact` 直接上传完整导出 `website/out`，不再走上游的跳转壳、VPS 同步打包与 IndexNow 推送（`indexnow` job 已移除，`pages-redirects`/`package-vps-site` 脚本与其单元测试仍保留）。问题反馈链接改指本仓库 GitHub Issues（上游反馈服务只接受上游域名来源）。另新增 `website/app/stats-snapshot.ts` 为 `github-stats.json` 显式声明类型，避免空 `downloads` 被推断为 `never[]` 导致 CI 的 `tsc` 失败。
 
 ## 当前验证基线
 

@@ -1,6 +1,6 @@
 # 米家Desktop 宣传页
 
-[项目官网](https://mijia.panda626.site/)、[英文介绍页](https://mijia.panda626.site/en/)和[交互演示](https://mijia.panda626.site/demo/)使用 Next.js 静态导出，并提供 [llms.txt](public/llms.txt) 便于 AI 检索工具读取准确的项目定位与链接。这里维护中英文介绍、MCP 说明、设备界面演示和监控示例。设备演示使用模拟数据，监控演示使用四幅合成场景呈现[主项目 README](../README.md#功能)中的多路摄像头监控。
+[项目官网](https://kbdzequalsck.github.io/MiJia-Desktop/)、[英文介绍页](https://kbdzequalsck.github.io/MiJia-Desktop/en/)和[交互演示](https://kbdzequalsck.github.io/MiJia-Desktop/demo/)使用 Next.js 静态导出，并提供 [llms.txt](public/llms.txt) 便于 AI 检索工具读取准确的项目定位与链接。这里维护中英文介绍、MCP 说明、设备界面演示和监控示例。设备演示使用模拟数据，监控演示使用四幅合成场景呈现[主项目 README](../README.md#功能)中的多路摄像头监控。
 
 ## 本地开发
 
@@ -18,7 +18,7 @@
     npm run demo:cards:check
     npm run preview
 
-要验证 Pages 子路径，为构建及静态检查设置 NEXT_PUBLIC_SITE_BASE_PATH=/mijia-desktop，然后运行 npm run preview -- --base /mijia-desktop/。静态产物位于 out。
+站点部署在 GitHub Pages 的项目路径下，CI 构建与静态检查使用 `NEXT_PUBLIC_SITE_ORIGIN=https://kbdzequalsck.github.io`、`NEXT_PUBLIC_SITE_BASE_PATH=/MiJia-Desktop`。本地不带环境变量构建时默认按根路径导出，静态产物位于 `out`。
 
 ## 发布与素材
 
@@ -28,11 +28,11 @@ Website 工作流在 PR 中执行检查，合并到 main 后发布到 GitHub Pag
 
 ### 设备问题反馈
 
-官网的[设备反馈页](https://mijia.panda626.site/feedback/)只展示审核后公开的设备问题。客户端提交、审核后台及独立服务的配置见[反馈服务部署说明](feedback/README.md)。
+本分支站点的问题反馈链接指向本仓库的 [GitHub Issues](https://github.com/KBDZequalsCK/MiJia-Desktop/issues)。上游独立反馈服务只接受上游域名来源，不在此站点接入；相关服务源码保留在 `feedback/` 目录。
 
-### VPS 自动同步
+### 上游 VPS 部署说明（存档）
 
-Website 工作流同时打包根路径版本，随 GitHub Pages 发布。在使用 systemd 的 Linux VPS 上一次性以管理员权限运行 `sh website/deploy/vps/install.sh`。现有 Caddy 站点需使用 `/srv/mijia-website/current`，且该路径应为指向现有发布目录的符号链接。
+上游官网使用 VPS 同步与 IndexNow 推送。本仓库的 Website 工作流不再运行这两步，而是把完整静态导出 `out` 直接发布到本仓库的 GitHub Pages（子路径 `/MiJia-Desktop`）。以下为上游 VPS 方案说明，供参考。在使用 systemd 的 Linux VPS 上一次性以管理员权限运行 `sh website/deploy/vps/install.sh`。现有 Caddy 站点需使用 `/srv/mijia-website/current`，且该路径应为指向现有发布目录的符号链接。
 
 `mijia-website-sync.timer` 每五分钟检查一次发布。服务以专用系统用户读取 GitHub Pages，校验包大小与 SHA-256 后发布到新目录，再原子切换 `current`。同步失败时继续使用当前版本。GitHub 无需保存 VPS SSH 凭据。
 

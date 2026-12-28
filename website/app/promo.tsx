@@ -96,7 +96,7 @@ export default function Promo({locale='zh-CN'}:{locale?:SiteLocale}){
  const isEn=locale==='en';
  const docs=guideHref(locale);
  // The feedback service lives on the main domain, not in the GitHub Pages export.
- const feedbackHref=(siteAsset('')==='/'?'':'https://mijia.panda626.site')+'/feedback/'+(isEn?'?lang=en':'');
+ const feedbackHref=repository+'/issues';
  const benefits=isEn?enBenefits:zhBenefits;
  const [mode,setMode]=useState<DemoMode>('devices'),[menu,setMenu]=useState(false),page=useRef<HTMLDivElement>(null);
  useScrollReveal(page);

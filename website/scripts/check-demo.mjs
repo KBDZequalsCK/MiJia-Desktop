@@ -81,7 +81,7 @@ for(const index of ['public/demo/index.html','out/demo/index.html']){
 }
 const base=process.env.NEXT_PUBLIC_SITE_BASE_PATH||'';
 const page=fs.readFileSync('out/index.html','utf8');
-const homepage = 'https://mijia.panda626.site/';
+const homepage = (process.env.NEXT_PUBLIC_SITE_ORIGIN || 'https://kbdzequalsck.github.io') + base + '/';
 const enUrl = homepage + 'en/';
 const demoUrl = homepage + 'demo/';
 const enPage = fs.readFileSync('out/en/index.html', 'utf8');
@@ -116,7 +116,7 @@ assert.ok(page.includes('<html lang="zh-CN"') && enPage.includes('<html lang="en
 const headSection = page.match(/<head>[\s\S]*?<\/head>/)?.[0] ?? '';
 assert.ok(headSection.includes('name="baidu-site-verification" content="codeva-guo2VT4FLW"'), 'Baidu verification tag in static homepage head');
 for (const html of [page, enPage]) {
-  const feedback = (base ? homepage : '/') + 'feedback/' + (html === enPage ? '?lang=en' : '');
+  const feedback = 'https://github.com/KBDZequalsCK/MiJia-Desktop/issues';
   const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? '';
   assert.equal(header.split('href="' + feedback + '"').length - 1, 2, 'Feedback in desktop and mobile navigation');
   const language = base + (html === enPage ? '/' : '/en/');

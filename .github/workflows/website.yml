@@ -61,7 +61,8 @@ jobs:
       run:
         working-directory: website
     env:
-      NEXT_PUBLIC_SITE_BASE_PATH: ''
+      NEXT_PUBLIC_SITE_ORIGIN: 'https://kbdzequalsck.github.io'
+      NEXT_PUBLIC_SITE_BASE_PATH: '/MiJia-Desktop'
       GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
       BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
       NEXT_TELEMETRY_DISABLED: '1'
@@ -91,22 +92,10 @@ jobs:
       - name: Check repository source boundaries
         working-directory: .
         run: node scripts/check-source.mjs
-      - name: Package the custom-domain website
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          node scripts/indexnow.mjs plan out "$RUNNER_TEMP/indexnow-plan/plan.json"
-          node scripts/package-vps-site.mjs "$RUNNER_TEMP/mijia-pages-out/vps-sync"
-          node scripts/pages-redirects.mjs "$RUNNER_TEMP/mijia-pages-out"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          name: indexnow-plan
-          path: ${{ runner.temp }}/indexnow-plan/plan.json
-          retention-days: 1
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
-          path: ${{ runner.temp }}/mijia-pages-out
+          path: website/out
 
   deploy:
     name: Publish GitHub Pages
@@ -126,25 +115,3 @@ jobs:
     steps:
       - id: pages
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
-
-  indexnow:
-    name: Notify IndexNow after VPS sync
-    if: github.repository == 'KBDZequalsCK/MiJia-Desktop' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [build, deploy]
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .node-version
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: indexnow-plan
-          path: ${{ runner.temp }}/indexnow-plan
-      - name: Wait for custom-domain deployment and push changed URLs
-        working-directory: website
-        run: node scripts/indexnow.mjs notify "$RUNNER_TEMP/indexnow-plan/plan.json"

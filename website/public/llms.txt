@@ -6,15 +6,15 @@ Mijia Desktop lets Mac users sign in by scanning a QR code with the Xiaomi Home 
 
 ## Official Links
 
-- [Official Website (中文官网)](https://mijia.panda626.site/): Product overview, interactive browser showcase, MCP introduction, and download links for macOS builds.
-- [English Overview (英文介绍)](https://mijia.panda626.site/en/): English product overview, features, and downloads for Mijia Desktop (Xiaomi Home / Mi Home macOS client).
-- [Download (米家 Mac 版下载)](https://mijia.panda626.site/download/) · [English downloads](https://mijia.panda626.site/en/download/)
-- [使用指南](https://mijia.panda626.site/guide/) · [Setup](https://mijia.panda626.site/en/guide/)
-- [摄像机监控](https://mijia.panda626.site/camera/) · [Camera monitoring](https://mijia.panda626.site/en/camera/)
-- [智能家居 MCP](https://mijia.panda626.site/mcp/) · [Smart home MCP](https://mijia.panda626.site/en/mcp/)
-- [更新日志](https://mijia.panda626.site/changelog/) · [Release notes](https://mijia.panda626.site/en/changelog/)
-- [常见问题](https://mijia.panda626.site/faq/) · [FAQ](https://mijia.panda626.site/en/faq/)
-- [Interactive Browser Demo (在线演示)](https://mijia.panda626.site/demo/): Try simulated room device cards, climate/lighting controls, and the four-camera monitoring wall directly in a web browser without signing in.
+- [Official Website (中文官网)](https://kbdzequalsck.github.io/MiJia-Desktop/): Product overview, interactive browser showcase, MCP introduction, and download links for macOS builds.
+- [English Overview (英文介绍)](https://kbdzequalsck.github.io/MiJia-Desktop/en/): English product overview, features, and downloads for Mijia Desktop (Xiaomi Home / Mi Home macOS client).
+- [Download (米家 Mac 版下载)](https://kbdzequalsck.github.io/MiJia-Desktop/download/) · [English downloads](https://kbdzequalsck.github.io/MiJia-Desktop/en/download/)
+- [使用指南](https://kbdzequalsck.github.io/MiJia-Desktop/guide/) · [Setup](https://kbdzequalsck.github.io/MiJia-Desktop/en/guide/)
+- [摄像机监控](https://kbdzequalsck.github.io/MiJia-Desktop/camera/) · [Camera monitoring](https://kbdzequalsck.github.io/MiJia-Desktop/en/camera/)
+- [智能家居 MCP](https://kbdzequalsck.github.io/MiJia-Desktop/mcp/) · [Smart home MCP](https://kbdzequalsck.github.io/MiJia-Desktop/en/mcp/)
+- [更新日志](https://kbdzequalsck.github.io/MiJia-Desktop/changelog/) · [Release notes](https://kbdzequalsck.github.io/MiJia-Desktop/en/changelog/)
+- [常见问题](https://kbdzequalsck.github.io/MiJia-Desktop/faq/) · [FAQ](https://kbdzequalsck.github.io/MiJia-Desktop/en/faq/)
+- [Interactive Browser Demo (在线演示)](https://kbdzequalsck.github.io/MiJia-Desktop/demo/): Try simulated room device cards, climate/lighting controls, and the four-camera monitoring wall directly in a web browser without signing in.
 - [GitHub Repository](https://github.com/KBDZequalsCK/MiJia-Desktop): Source code, issue tracker, release history, and contributor documentation.
 - [Latest Release](https://github.com/KBDZequalsCK/MiJia-Desktop/releases/latest): Provides the DMG disk image and .app.tar.gz app archive published for the current version. The published `v0.1.10` release carries the Intel (macos-x64) build; the Apple silicon (macos-arm64) build appears on the download page once it is published. Live video uses WebKit system decoding (some H.265 or nonstandard camera streams may not play), and updates are installed by manually replacing the app with no in-app updater. The app is locally signed and not notarized by Apple, so open it with right-click → Open (「打开」) on first launch.
 
