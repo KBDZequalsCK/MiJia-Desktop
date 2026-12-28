@@ -17,7 +17,7 @@ import{historyFontReady}from'../src/ui/history-engine';
 import type{HistorySlot}from'../src/history';
 
 const checks:{name:string;passed:boolean}[]=[];
-function check(name:string,value:unknown){checks.push({name,passed:!!value});if(!value)throw Error(name);}
+function check(name:string,value:unknown,detail?:()=>unknown){const passed=!!value;checks.push({name,passed});if(!passed)throw Error(detail?`${name} ${JSON.stringify(detail())}`:name);}
 const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
 async function checkSharedLineCharts(){
  const panel=document.createElement('section');
@@ -86,8 +86,12 @@ async function checkTalkUplink(){
     player.applyFeatures({listen:true,qualities:[],talk:true,talkFormat:{codec,sampleRate},ptz:name==='Y2',playback:false});
     player.applySessionTransport({protocolId,tutkVersion:protocolId===1?25:undefined,route,controls:{talk:true,ptz:name==='Y2'}});
     await player.toggleTalk();
-    for(let i=0;i<100&&packets<4;i++)await new Promise(resolve=>setTimeout(resolve,25));
-    check(label+' encodes synthetic '+codec+' into a confirmed scoped uplink',packets>=4&&!wrongSize&&player.audioControls.talking);
+    const deadline=performance.now()+15000;
+    while(packets<4&&!wrongSize&&player.audioControls.talking&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+    check(label+' encodes synthetic '+codec+' into a confirmed scoped uplink',packets>=4&&!wrongSize&&player.audioControls.talking,()=>{
+     const audio=Reflect.get(player,'audio') as {context?:AudioContext;microphoneContext?:AudioContext};
+     return {packets,wrongSize,talking:player.audioControls.talking,track:track.readyState,captureContext:audio.microphoneContext?.state,speakerContext:audio.context?.state,videoState:player.stage.dataset.videoState};
+    });
     await player.toggleTalk();
     const before=packets;
     await new Promise(resolve=>setTimeout(resolve,60));

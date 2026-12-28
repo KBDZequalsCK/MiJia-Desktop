@@ -124,6 +124,7 @@
   - 新增 `src/ui/monitor-tile.test.ts` 两项单元测试（已验证旧代码红、新代码绿）。
   - `scripts/check-camera-mini.mjs`：双击改为无内部 sleep 的 `quickTap` 并 `until` 等待全屏（原 `tap()` 每次自带 `delay(35)`，CI 负载高时两次抬起间隔超 `DOUBLE_TAP_MS=300` 变成两次单击）；截图/录像点击改为 `pressUntil`——只在 mock 传输层记录证明命令**从未提交**且按钮可用时补点，绝不重放已提交命令，也不多点一次关闭录像；失败日志附带 `toolClicks` 与 `disabledHistory` 便于定位。
   - 验证结果：CI 同组 `check-camera-mini.mjs`（26 项）+ `check-lifecycle-browser.mjs`（171 项）一起通过；`check-camera-mini.mjs` 连续 10 次全过；`npm test`（1453 项）、`tsc`、`source:check`、`distribution-files.test.mjs`、`git diff --check` 均通过。
+  - CI 后续又暴露 `check-lifecycle-browser.mjs` 首条对讲上行用例（`Y2 lan encodes synthetic opus...`）在 CI 冷启动音频栈下偶发失败（`macos-15-intel` 无头 Chrome 新 profile 首次拉起音频图/Opus 编码超过原 2.5 秒上限）：`scripts/resource-lifecycle-fixture.ts` 保持全部断言不变，把条件等待上限放宽到 15 秒（满足条件或出现 `wrongSize`/停止通话立即提前退出，健康运行零额外耗时），并在失败 Error 中附带 `packets`/`wrongSize`/`talking`/采集与播放 `AudioContext` 状态诊断。本地连续 3 轮 171/171 通过。
 
 ## 复跑指引
 
