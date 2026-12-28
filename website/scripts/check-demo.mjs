@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
  countDownloads, fetchPublicReleases, latestReleasePage, project, releasesEndpoint,
  releasesPage, repository, repositoryStars, desktopRelease,
-} from '../app/windows-release.ts';
+} from '../app/release.ts';
 const files=[];
 function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const name=path.join(dir,entry.name);if(entry.isDirectory())walk(name);else files.push(name);}}
 walk('demo');
@@ -87,9 +87,11 @@ const demoUrl = homepage + 'demo/';
 const enPage = fs.readFileSync('out/en/index.html', 'utf8');
 const demoPage = fs.readFileSync('out/demo/index.html', 'utf8');
 const sitemap = fs.readFileSync('out/sitemap.xml', 'utf8');
-const guides = ['download','guide','widgets','camera','faq','changelog','mcp'];
+const guides = ['download','guide','camera','faq','changelog','mcp'];
 const expected = [homepage, enUrl, demoUrl, ...guides.flatMap(slug=>[homepage+slug+'/', enUrl+slug+'/'])];
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1].trim()).sort(),expected.sort());
+assert.ok(!sitemap.includes('/widgets/'), 'Removed widgets guide is absent from sitemap');
+assert.ok(!fs.existsSync('out/widgets/index.html') && !fs.existsSync('out/en/widgets/index.html'), 'Removed widgets guide pages are not exported');
 for (const slug of guides) {
  for (const lang of ['', 'en/']) {
   const html = fs.readFileSync('out/'+lang+slug+'/index.html','utf8');
@@ -102,6 +104,10 @@ for (const slug of guides) {
   assert.equal(html.match(/<h1\b/g)?.length,1);
   assert.match(html, /name="description" content="[^"]+"/);
   assert.match(html, /"@type":"BreadcrumbList"/);
+  assert.doesNotMatch(html, /href="[^"]*\/widgets\/"/, 'No links to removed widgets pages: '+url);
+  if (slug !== 'changelog') {
+   assert.ok(!html.includes('Windows') && !html.includes('WebView2'), 'Non-changelog guide pages are macOS-only: '+url);
+  }
  }
 }
 assert.ok(!sitemap.includes('xmlns:xhtml'), 'Keep sitemap pure sitemaps.org 0.9 for Baidu compatibility');
@@ -118,6 +124,8 @@ for (const html of [page, enPage]) {
   assert.ok(html.includes(`hrefLang="zh-CN" href="${homepage}"`), 'zh-CN hreflang alternate');
   assert.ok(html.includes(`hrefLang="en" href="${enUrl}"`), 'en hreflang alternate');
   assert.ok(html.includes(`hrefLang="x-default" href="${homepage}"`), 'x-default hreflang alternate');
+  assert.ok(!html.includes('Windows') && !html.includes('WebView2'), 'Homepage does not advertise Windows or WebView2');
+  assert.ok(!html.includes('/widgets/'), 'Homepage has no widgets guide links');
   const imgTags = [...html.matchAll(/<img\b[^>]*>/gi)].map(match => match[0]);
   assert.ok(imgTags.length >= 1, 'Expected brand img tag');
   for (const imgTag of imgTags) {
@@ -176,41 +184,90 @@ assert.equal(statsSnapshot.repository, project);
 assert.ok(Number.isSafeInteger(statsSnapshot.stars) && statsSnapshot.stars >= 0);
 assert.ok(Number.isSafeInteger(statsSnapshot.downloads) && statsSnapshot.downloads >= 0);
 assert.ok(page.includes(`aria-label="GitHub 星标数 ${exactCount.format(statsSnapshot.stars)}"`), 'Initial HTML includes snapshot stars');
-assert.ok(page.includes(`aria-label="GitHub 正式版安装包和便携版累计下载 ${exactCount.format(statsSnapshot.downloads)} 次"`), 'Initial HTML includes snapshot downloads');
+assert.ok(page.includes(`aria-label="GitHub 正式版 macOS 安装包累计下载 ${exactCount.format(statsSnapshot.downloads)} 次"`), 'Initial HTML includes snapshot downloads');
+assert.ok(snapshot && !('installer' in snapshot) && !('portable' in snapshot), 'Snapshot has no legacy Windows shortcuts');
+assert.ok(snapshot.downloads.length > 0, 'Snapshot lists published macOS packages');
+for (const file of snapshot.downloads) {
+ assert.ok(file.url.startsWith(`${releasesPage}/download/`), 'Snapshot package belongs to this repository: '+file.url);
+ assert.match(file.url, /\/mijia-desktop-v\d+\.\d+\.\d+-macos-(?:arm64|x64)\.(?:dmg|app\.tar\.gz)$/);
+ assert.equal(file.label, file.url.endsWith('.dmg') ? 'dmg' : 'app.tar.gz');
+ assert.ok(file.size > 0 && /^[0-9a-f]{64}$/.test(file.sha256), 'Snapshot package carries size and SHA-256');
+}
 for (const lang of ['', 'en/']) {
  const html = fs.readFileSync('out/'+lang+'download/index.html','utf8');
- for(const file of snapshot?.downloads ?? []) {
+ for(const file of snapshot.downloads) {
   assert.ok(html.includes(`href="${file.url}"`), 'Missing package '+file.url);
-  if(file.size) assert.ok(html.includes((file.size/1024**2).toFixed(1)));
-  if(file.sha256) assert.ok(html.includes(file.sha256.slice(0,8)+'…'+file.sha256.slice(-6)));
+  assert.ok(file.size > 0 && html.includes((file.size/1024**2).toFixed(1)), 'Missing package size '+file.url);
+  assert.match(file.sha256,/^[0-9a-f]{64}$/);
+  assert.ok(html.includes(file.sha256.slice(0,8)+'…'+file.sha256.slice(-6)), 'Missing package SHA-256 '+file.url);
  }
 }
 
 const tag = 'v0.2.0';
-const assets = ['setup.exe', 'portable.zip'].map(suffix => {
- const name = `mijia-desktop-${tag}-windows-x64-${suffix}`;
- return { name, state: 'uploaded', browser_download_url: `${releasesPage}/download/${tag}/${name}` };
+const packageSpecs = [
+ { platform: 'macos-arm64', suffix: '.dmg' },
+ { platform: 'macos-arm64', suffix: '.app.tar.gz' },
+ { platform: 'macos-x64', suffix: '.dmg' },
+ { platform: 'macos-x64', suffix: '.app.tar.gz' },
+];
+const assets = packageSpecs.map(({platform, suffix}, index) => {
+ const name = `mijia-desktop-v0.2.0-${platform}${suffix}`;
+ return {
+  name, state: 'uploaded', size: 30_000_000 + index * 1_250_000,
+  digest: 'sha256:' + crypto.createHash('sha256').update(name).digest('hex'),
+  browser_download_url: `${releasesPage}/download/${tag}/${name}`,
+ };
 });
+assert.deepEqual(assets.map(asset=>asset.name), [
+ `mijia-desktop-v0.2.0-macos-arm64.dmg`,
+ `mijia-desktop-v0.2.0-macos-arm64.app.tar.gz`,
+ `mijia-desktop-v0.2.0-macos-x64.dmg`,
+ `mijia-desktop-v0.2.0-macos-x64.app.tar.gz`,
+]);
+const expectedDownloads = assets.map((asset, index) => ({
+ platform: packageSpecs[index].platform,
+ label: packageSpecs[index].suffix.slice(1),
+ url: asset.browser_download_url,
+ size: asset.size,
+ sha256: asset.digest.slice(7),
+}));
 const release = { tag_name: tag, draft: false, prerelease: false, assets };
-const [installer, portable] = assets;
-assert.deepEqual(desktopRelease(release), { downloads:assets.map(({browser_download_url:url},i)=>({platform:'windows-x64',label:['setup.exe','portable.zip'][i],url})), tag, installer: installer.browser_download_url, portable: portable.browser_download_url });
+const nonMacAssets = [
+ `mijia-desktop-${tag}-windows-x64-setup.exe`,
+ `mijia-desktop-${tag}-windows-x64-portable.zip`,
+ `mijia-desktop-${tag}-linux-x64.deb`,
+ `${assets[0].name}.sig`,
+ 'SHA256.json', 'SHA256SUMS', 'latest.json',
+].map(name => ({ name, state: 'uploaded', browser_download_url: `${releasesPage}/download/${tag}/${name}` }));
+assert.deepEqual(desktopRelease(release), { downloads: expectedDownloads, tag });
+assert.deepEqual(desktopRelease({ ...release, assets: [...nonMacAssets, ...assets] }), { downloads: expectedDownloads, tag });
+// Only the pipeline tag scheme v<version> is a published release.
+assert.deepEqual(desktopRelease({ ...release, tag_name: `${tag}-macos`, assets: assets.map(asset => ({
+ ...asset, browser_download_url: asset.browser_download_url.replace(`/download/${tag}/`, `/download/${tag}-macos/`),
+})) }), null);
+assert.equal(desktopRelease({ ...release, tag_name: 'v0.2.0-beta' }), null);
 assert.equal(desktopRelease({ ...release, draft: true }), null);
 assert.equal(desktopRelease({ ...release, prerelease: true }), null);
 assert.deepEqual(desktopRelease({ ...release, assets: [
- { ...installer, browser_download_url: installer.browser_download_url.replace('/download/v0.2.0/', '/download/v0.1.0/') },
- { ...portable, state: 'open' },
-] }), { tag, downloads:[], installer: null, portable: null });
+ { ...assets[0], browser_download_url: assets[0].browser_download_url.replace('/download/v0.2.0/', '/download/v0.1.0/') },
+ { ...assets[1], state: 'open' },
+] }), { tag, downloads: [] });
+assert.deepEqual(desktopRelease({ ...release, assets: [
+ { ...assets[0], size: 0, digest: 'sha256:not-a-valid-digest' },
+ { ...assets[1], size: -1024, digest: expectedDownloads[1].sha256 },
+] }), { tag, downloads: expectedDownloads.slice(0, 2).map(({platform, label, url}) => ({platform, label, url})) });
 assert.equal(repositoryStars({ full_name: project, stargazers_count: 0 }), 0);
 assert.equal(repositoryStars({ full_name: 'wrong/repository', stargazers_count: 40 }), null);
 assert.equal(repositoryStars({ full_name: project, stargazers_count: '40' }), null);
 const countable = { ...release, assets: [
- { ...installer, id: 1, download_count: 10 },
- { ...portable, id: 2, download_count: 3 },
+ { ...assets[0], id: 1, download_count: 10 },
+ { ...assets[2], id: 2, download_count: 3 },
 ] };
 const ignored = { ...release, assets: [
- { ...installer, name: 'setup.exe.sig', id: 3, download_count: 200 },
- { ...portable, state: 'open', id: 4, download_count: 200 },
- { ...installer, browser_download_url: 'https://example.invalid/setup.exe', id: 5, download_count: 200 },
+ { ...assets[0], name: assets[0].name + '.sig', id: 3, download_count: 200 },
+ { ...assets[1], state: 'open', id: 4, download_count: 200 },
+ { ...assets[2], browser_download_url: 'https://example.invalid/macos-x64.dmg', id: 5, download_count: 200 },
+ { ...nonMacAssets[0], id: 6, download_count: 200 },
 ] };
 const withoutPackages = { ...release, assets: [] };
 const requests = [];
@@ -222,21 +279,25 @@ const releases = await fetchPublicReleases(async endpoint => {
 });
 assert.deepEqual(requests, [releasesEndpoint + '&page=1', releasesEndpoint + '&page=2']);
 assert.equal(countDownloads(releases), 13);
-assert.equal(countDownloads([{ ...countable, assets: [{ ...installer, id: 1, download_count: -1 }] }]), null);
+assert.equal(countDownloads([{ ...countable, assets: [{ ...assets[0], id: 1, download_count: -1 }] }]), null);
+assert.equal(countDownloads([{ ...release, assets: [{ ...nonMacAssets[0], id: 7, download_count: 50 }] }]), 0);
 assert.equal(countDownloads([{ tag_name: tag }]), null);
-const packages = ['windows-x64-setup.exe','windows-x64-portable.zip','windows-arm64-setup.exe','windows-arm64-portable.zip',
- ...['x64','arm64'].flatMap(cpu=>[`linux-${cpu}.deb`,`linux-${cpu}.rpm`,`macos-${cpu}.dmg`,`macos-${cpu}.app.tar.gz`])];
+const packages = [
+ 'macos-arm64.dmg', 'macos-arm64.app.tar.gz', 'macos-x64.dmg', 'macos-x64.app.tar.gz',
+ 'windows-x64-setup.exe', 'windows-x64-portable.zip', 'windows-arm64-setup.exe', 'windows-arm64-portable.zip',
+ 'linux-x64.deb', 'linux-x64.rpm', 'linux-arm64.deb', 'linux-arm64.rpm',
+];
 const fixtures = Array.from({length:9},(_,index)=>{
- const version=`v0.1.${index+1}`;
- return {...release,tag_name:version,assets:[...packages.map(suffix=>`mijia-desktop-${version}-${suffix}`),
-  `mijia-desktop-${version}-windows-x64-setup.exe.sig`,`mijia-desktop-${version}-windows-x64-telemetry-sources.zip`,
+ const version=`0.1.${index+1}`,tagName=`v${version}`;
+ return {...release,tag_name:tagName,assets:[...packages.map(suffix=>`mijia-desktop-v${version}-${suffix}`),
+  `mijia-desktop-v${version}-macos-arm64.dmg.sig`,`mijia-desktop-v${version}-windows-x64-telemetry-sources.zip`,
   'SHA256.json','SHA256SUMS','latest.json'].map((name,n)=>({name,state:'uploaded',id:index*100+n+1,download_count:1,
-   browser_download_url:`${releasesPage}/download/${version}/${name}`}))};
+   browser_download_url:`${releasesPage}/download/${tagName}/${name}`}))};
 });
-assert.equal(countDownloads(fixtures),8*2+12);
-assert.equal(desktopRelease(fixtures[7]).downloads.length,2);
-assert.equal(desktopRelease(fixtures[8]).downloads.length,12);
-assert.equal(desktopRelease({...fixtures[8],assets:fixtures[8].assets.slice(4,5)}).downloads.length,1);
+assert.equal(countDownloads(fixtures), 9 * 4);
+for (const fixture of fixtures) assert.equal(desktopRelease(fixture).downloads.length, 4);
+assert.equal(desktopRelease({...fixtures[8],assets:fixtures[8].assets.slice(0,1)}).downloads.length, 1);
+assert.equal(desktopRelease({...fixtures[8],assets:fixtures[8].assets.slice(4,5)}).downloads.length, 0);
 let pages = 0;
 await assert.rejects(() => fetchPublicReleases(async () => ++pages === 1 ? Array(100).fill(countable) : {}), /Invalid release response/);
 for(const asset of ['demo/index.html','demo/fonts/MiSansVF.ttf','app-icon-blue.svg','licenses/THIRD_PARTY_NOTICES.md','_next/static/']){

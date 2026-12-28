@@ -9,7 +9,6 @@ import{settingsPage,createSettingsViewState,captureSettingsView,restoreSettingsV
 import{renderMonitorQuality}from'../src/ui/camera-control-view';
 import{CameraCare}from'../src/camera-care';
 import{CameraBrowser}from'../src/camera-browser';
-import{attachSurface,detachSurface,type SoftwareSurface}from'../src/media-surface';
 import type{CameraEvent,CameraOperation,CameraReply}from'../src/camera-types';
 import{cameraDate,cameraDayStart}from'../src/camera-time';
 import{dismissOnBackdrop}from'../src/ui/dialog-dismiss';
@@ -379,27 +378,24 @@ async function run(){
   }finally{player.dispose();player.stage.remove();}
  }
  {
-  const {player}=fixture(),clip={start:1234,duration:60,channel:0,event:false};
-  const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;
-  const ctx=canvas.getContext('2d')!;ctx.fillStyle='#336699';ctx.fillRect(0,0,16,16);
-  const surface={canvas,readyState:2,pause(){},dispose(){}} as unknown as SoftwareSurface;
-  attachSurface(player.video,surface);Reflect.set(player,'clip',clip);
-  try{
-   Reflect.apply(Reflect.get(player,'captureClipThumbnail'),player,[]);
-   check('SD album uses the decoded canvas when hardware video decoding is unavailable',Reflect.get(player,'browser').hasThumbnail(clip));
-  }finally{detachSurface(player.video);player.dispose();player.stage.remove();}
- }
- {
   const ops:CameraOperation[]=[],f=fixture(op=>ops.push(op));const state=()=>Reflect.apply(Reflect.get(f.player,'updateButtons'),f.player,[]);
   const record=()=>f.player.stage.querySelector<HTMLButtonElement>('[aria-label="开始录像"],[aria-label="结束录像"]')!;
-  const surface={readyState:2,videoWidth:1280,videoHeight:720,currentTime:1,paused:false,muted:true,playbackRate:1,pause(){},dispose(){}};
-  check('camera detail cannot record before the first frame',record().disabled);
-  attachSurface(f.player.video,surface as unknown as SoftwareSurface);state();
-  check('software-decoded detail frame enables the same native recording action',!record().disabled&&f.player.video.readyState===0);
-  record().click();await wait();check('record keeps the original stream dimensions and lens',ops[0]?.kind==='record'&&ops[0].enabled&&ops[0].width===1280&&ops[0].height===720&&ops[0].lensId===0);
-  surface.readyState=0;state();check('recording remains stoppable after a temporary frame loss',!record().disabled&&record().getAttribute('aria-label')==='结束录像');
-  record().click();await wait();check('ending recording still uses the native route',ops[1]?.kind==='record'&&!ops[1].enabled);
-  detachSurface(f.player.video);f.player.dispose();f.player.stage.remove();
+  let ready=0;
+  Object.defineProperty(f.player.video,'readyState',{configurable:true,get:()=>ready});
+  Object.defineProperty(f.player.video,'videoWidth',{configurable:true,value:1280});
+  Object.defineProperty(f.player.video,'videoHeight',{configurable:true,value:720});
+  try{
+   state();
+   check('camera detail cannot record before the first frame',record().disabled);
+   ready=2;state();
+   check('presented detail frame enables the same native recording action',!record().disabled&&f.player.video.readyState===2);
+   record().click();await wait();check('record keeps the original stream dimensions and lens',ops[0]?.kind==='record'&&ops[0].enabled&&ops[0].width===1280&&ops[0].height===720&&ops[0].lensId===0);
+   ready=0;state();check('recording remains stoppable after a temporary frame loss',!record().disabled&&record().getAttribute('aria-label')==='结束录像');
+   record().click();await wait();check('ending recording still uses the native route',ops[1]?.kind==='record'&&!ops[1].enabled);
+  }finally{
+   Reflect.deleteProperty(f.player.video,'readyState');Reflect.deleteProperty(f.player.video,'videoWidth');Reflect.deleteProperty(f.player.video,'videoHeight');
+   f.player.dispose();f.player.stage.remove();
+  }
  }
  {
   const ops:CameraOperation[]=[],f=fixture(op=>ops.push(op));
@@ -407,12 +403,18 @@ async function run(){
   const secondary=Reflect.get(f.player,'secondary').video as HTMLVideoElement;
   const update=()=>Reflect.apply(Reflect.get(f.player,'updateButtons'),f.player,[]);
   const main=Reflect.get(f.player,'recordButton') as HTMLButtonElement,other=Reflect.get(f.player,'secondaryRecord') as HTMLButtonElement;
-  const surface={readyState:2,videoWidth:640,videoHeight:360,currentTime:1,paused:false,muted:true,playbackRate:1,pause(){},dispose(){}};
-  attachSurface(secondary,surface as unknown as SoftwareSurface);update();
-  check('dual-lens detail enables capture only on the decoded lens',main.disabled&&!other.disabled);
-  other.click();await wait();
-  check('dual-lens recording still uses the selected physical lens',ops[0]?.kind==='record'&&ops[0].enabled&&ops[0].lensId===10);
-  detachSurface(secondary);f.player.dispose();f.player.stage.remove();
+  Object.defineProperty(secondary,'readyState',{configurable:true,value:2});
+  Object.defineProperty(secondary,'videoWidth',{configurable:true,value:640});
+  Object.defineProperty(secondary,'videoHeight',{configurable:true,value:360});
+  try{
+   update();
+   check('dual-lens detail enables capture only on the decoded lens',main.disabled&&!other.disabled);
+   other.click();await wait();
+   check('dual-lens recording still uses the selected physical lens',ops[0]?.kind==='record'&&ops[0].enabled&&ops[0].lensId===10);
+  }finally{
+   Reflect.deleteProperty(secondary,'readyState');Reflect.deleteProperty(secondary,'videoWidth');Reflect.deleteProperty(secondary,'videoHeight');
+   f.player.dispose();f.player.stage.remove();
+  }
  }
  {
   const {player,calls}=fixture(),source=Reflect.get(player,'source') as CameraSource;

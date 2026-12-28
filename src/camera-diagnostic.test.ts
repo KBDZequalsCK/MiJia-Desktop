@@ -160,11 +160,11 @@ it.each([
  attempt.begin();attempt.mark('authenticated');
  attempt.observeTransport({transport:'udp',protocolId:4,route,lanStatus});
  attempt.mark('firstMedia');attempt.format('hevc');
- attempt.decoderFailure('software','decodeFailed');
+ attempt.decoderFailure('system','decode');
  attempt.fail({kind:'videoDecode',retryable:true,message:'fixture-secret'});
  const report=await attempt.document({did:'test-private-did',homeId:'home-canary',generation:1});
  expect(report.transport).toMatchObject({type:'udp',route,lan_status:lanStatus});
- expect(report.media).toMatchObject({codec:'hevc',decoder:'software',decode_stage:'decodeFailed'});
+ expect(report.media).toMatchObject({codec:'hevc',decoder:'system',decode_stage:'decode'});
  expect(report.counters.decode_failures).toBe(1);
  expect(JSON.stringify(report)).not.toContain('fixture-secret');
 });
@@ -173,13 +173,13 @@ it('isolates in-flight traces from the next camera and keeps cloud denial separa
  const attempt=new CameraAttempt(),context={did:'fixture-did',homeId:'fixture-home',generation:1};
  attempt.begin();
  const old=attempt.playback;
- old.enter('system',1);old.enter('opening',2);old.settled('system',1,true,true);
- attempt.decoderFailure('opening','start');old.enter('failed',2);
- attempt.fail({kind:'videoDecoderStart',retryable:false,message:'fixture-private'});
+ old.enter('system',1);old.enter('system',2);old.settled('system',1,true,true);
+ attempt.decoderFailure('system','decode');old.enter('failed',2);
+ attempt.fail({kind:'videoDecode',retryable:false,message:'fixture-private'});
  const first=attempt.document(context);
- attempt.begin();old.worker('frame');
- expect((await first).media).toMatchObject({decoder:'opening',playback:{mode:'failed',generation:2,
-  last_ignored_play:{started_in:'system',returned_in:'opening',ignored:true},ffmpeg_started:false}});
+ attempt.begin();old.enter('system',3);
+ expect((await first).media).toMatchObject({decoder:'system',decode_stage:'decode',playback:{mode:'failed',generation:2,
+  ignored_callbacks:1,last_ignored_play:{started_in:'system',returned_in:'system',started_generation:1,returned_generation:2,ignored:true},frame_presented:false}});
  attempt.fail({kind:'videoCloudLiveDenied',retryable:false,message:'https://fixture-private/?token=secret',
   cameraDiagnostic:{stage:'cloudPlaylist',protocolId:1,businessCode:403},
   cameraPriorDiagnostic:{stage:'transport',protocolId:1}});

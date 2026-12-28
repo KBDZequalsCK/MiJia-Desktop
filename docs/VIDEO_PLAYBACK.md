@@ -1,6 +1,6 @@
 # 视频播放与兼容解码（macOS 分支）
 
-本仓库是面向 macOS 的上游二次开发分支，播放链路以 WebKit 的系统播放能力为准，与上游 Windows 版的 FFmpeg 兼容解码方案不同。本文描述当前分支的实时播放、声音与对讲实现；更完整的协议与机型核对可参阅[摄像机兼容性核对](CAMERA_COMPATIBILITY_AUDIT.md)。
+本仓库面向 macOS，播放链路使用 WebKit 的系统播放能力。本文描述实时播放、声音与对讲实现；更完整的协议与机型核对可参阅[摄像机兼容性核对](CAMERA_COMPATIBILITY_AUDIT.md)。
 
 ## 连接路径
 
@@ -10,9 +10,9 @@ CS2 摄像机仍需通过米家云端授权。详情页、预览卡片和监控�
 
 ## 实时播放链路
 
-Rust 端 `src-tauri/src/camera.rs` 的工作线程拉取并解密摄像机媒体包，经 `camera/ts.rs` 重新封装为 MPEG-TS，再通过有界事件队列（`camera/queue.rs`）和 IPC 推送给前端。前端 `src/native-video.ts` 使用 mpegts.js，通过自定义 IPC Loader 把数据喂给 `<video>` 的 MediaSource，优先走系统解码。
+Rust 端 `src-tauri/src/camera.rs` 的工作线程拉取并解密摄像机媒体包，经 `camera/ts.rs` 重新封装为 MPEG-TS，再通过有界事件队列（`camera/queue.rs`）和 IPC 推送给前端。前端 `src/native-video.ts` 使用 mpegts.js，通过自定义 IPC Loader 把数据喂给 `<video>` 的 MediaSource 进行系统解码。
 
-`src/software-video.ts` 与 `src-tauri/src/camera_decode.rs` 组成的兼容解码器依赖 WebView2 的共享缓冲桥接，只在 Windows 生效；macOS 的 WebKit 不提供该桥接，系统解码失败时按播放错误处理，不会切换到软件解码。因此部分 H.265 或非常规摄像机流在 macOS 上可能无法播放。
+系统解码失败时按播放错误处理，不切换到额外的软件解码器。因此部分 H.265 或非常规摄像机流在 macOS 上可能无法播放。
 
 为保持直播画面连续，链路包含以下约束：
 
@@ -36,10 +36,10 @@ Rust 端 `src-tauri/src/camera.rs` 的工作线程拉取并解密摄像机媒体
 
 存储卡回看、看家助手和云录像沿用上游的会话与事件模型；倍速切换使用 0x10f 指令，倍速播放时静音并禁用声音按钮。回看与直播共用播放状态、资源释放和错误处理。
 
-播放异常可打开页面内的**脱敏诊断**并复制 JSON，其中 `media.decoder`、`media.decode_stage` 用于区分系统播放与等待关键帧超时，`transport.route`、`transport.lan_status` 和云读取阶段码用于定位协商、局域网、中继或云直播阶段的失败。诊断不含令牌、签名、地址或视频内容。
+播放异常可打开页面内的**脱敏诊断**并复制 JSON，其中 `media.decoder` 记录系统播放状态（`system` 或 `failed`），`media.decode_stage` 记录系统播放失败阶段（`start`、`decode`、`unsupported`、`format`、`timeout` 或 `network`），`transport.route`、`transport.lan_status` 和云读取阶段码用于定位协商、局域网、中继或云直播阶段的失败。诊断不含令牌、签名、地址或视频内容。
 
 ## 平台边界
 
-- 不提供 Windows 的 FFmpeg 兼容解码组件，也没有 `mijia-media-probe` 等 Windows 专用离线探针命令。
+- 不包含额外的软件解码器；能否播放取决于当前 macOS 与 WebKit 支持的编码。
 - macOS 构建与签名步骤见 [发布维护](RELEASING.md) 与 README。
 - 模拟传输与离线样本通过，不等于各型号摄像机的真实音视频行为已经验收。

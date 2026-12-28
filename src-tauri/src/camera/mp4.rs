@@ -364,19 +364,6 @@ struct LiveSegments {
 }
 
 // A neighbouring file created while recording must never be overwritten.
-#[cfg(windows)]
-fn publish_segment(from: &Path, to: &Path) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
-    if unsafe {
-        windows_sys::Win32::Storage::FileSystem::MoveFileW(wide(from).as_ptr(), wide(to).as_ptr())
-    } == 0
-    {
-        return Err(std::io::Error::last_os_error());
-    }
-    Ok(())
-}
-#[cfg(not(windows))]
 fn publish_segment(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::hard_link(from, to)?;
     std::fs::remove_file(from)

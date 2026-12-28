@@ -44,7 +44,6 @@ try {
       home_card_presentations: { ...snapshot, presentations: [] },
       desktop_bootstrap: { reveal: true, startupMonitorTicket: null },
       desktop_resource_snapshot: { version: 1, revision: 1, visible: true },
-      desktop_widget_support: { supported: false, enabledDisplays: 0, pins: [] },
       application_settings: { scope: loggedIn ? 'fixture-account' : null, autostart: false, mcpStatus: { state: 'stopped' },
         settings: { startupMonitor: false, startupHome: null, closeToTray: true, keepAwake: false, mcp: { enabled: false, localPort: 8765, excludedHomes: [] } },
         desktopOptions: { autoCheckUpdates: false, monitorSeparateWindow: false },
@@ -225,7 +224,7 @@ try {
   await browser.evaluate('openReleaseSettings()');
   await until(browser, '!!document.querySelector("[data-focus-key=app-autostart]")');
   check('Zero homes hide household categories and retain application settings', await browser.evaluate(
-    '!document.querySelector("#settings-nav-display,#settings-nav-hidden")&&["application","desktop","monitor","plugins","mcp","about"].every(id=>document.querySelector("#settings-nav-"+id)?.matches(":enabled"))'));
+    '!document.querySelector("#settings-nav-display,#settings-nav-hidden")&&["application","monitor","network","plugins","mcp","about"].every(id=>document.querySelector("#settings-nav-"+id)?.matches(":enabled"))'));
   const readings = await browser.evaluate(`(async()=>{
     const {energyEntrance}=await import('/src/ui/energy-page.ts');
     const {HomeScenesView}=await import('/src/ui/home-scenes-page.ts');

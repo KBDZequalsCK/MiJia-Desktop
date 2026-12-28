@@ -25,10 +25,6 @@ mod transport;
 mod session;
 mod tutk25;
 mod legacy;
-#[cfg(windows)]
-mod lan;
-#[cfg(windows)]
-mod network_health;
 mod ts;
 use crate::{
     cloud::Cloud,

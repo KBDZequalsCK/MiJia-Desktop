@@ -20,4 +20,3 @@ export interface AppUpdateStatus{
  currentVersion:string;latestVersion:string|null;notes:string|null;checkedAt:string|null;
  downloadedBytes:number;totalBytes:number|null;message:string;packageKind:'installer'|'portable';supported:boolean;canInstall:boolean;canDownload:boolean;installFailure?:boolean;
 }
-export interface AppUpdateResult{id:string;previousVersion:string;version:string;notes:string}

@@ -34,7 +34,7 @@ API v2 插件由 `manifest.json` 和 `adapter.wasm` 组成。清单描述配置�
 
 在 `extensions.permissions` 中声明 `hostTelemetry`。只读控件可用 `metric` 绑定数值，或用 `hostInfo` 绑定脱敏规格文本。使用 `hostInfo` 的控件省略 `metric`、`unit` 和 `localDefault`。将这些控件放进 `readings` 视图可显示被动列表。
 
-`tick.metrics` 使用同样的指标名称。任务运行时持续采集已声明的指标，即使设备详情页已关闭。宿主传入当前可用的新鲜样本。适配器检查所需样本和 `sampledAt`，并根据可用数据决定回退或暂停调整。安装版优先读取后台服务，便携版在服务缺失时使用 AIDA64 共享内存和 Windows 用户态接口。[遥测字段与风扇映射](skills/mijia-desktop-plugin-development/references/extensions-v2.md#主机遥测)
+`tick.metrics` 使用同样的指标名称。任务运行时持续采集已声明的指标，即使设备详情页已关闭。宿主传入当前可用的新鲜样本。适配器检查所需样本和 `sampledAt`，并根据可用数据决定回退或暂停调整。宿主只提供当前平台已经确认的新鲜样本，样本不可用时保留明确的缺失状态。[遥测字段与风扇映射](skills/mijia-desktop-plugin-development/references/extensions-v2.md#主机遥测)
 
 ## 3. 离线校验和打包
 

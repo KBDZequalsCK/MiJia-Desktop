@@ -19,40 +19,18 @@ enum Socket {
 pub(super) struct LocalTarget {
     address: SocketAddrV4,
     source: Ipv4Addr,
-    #[cfg(windows)]
-    interface: Option<super::lan::Interface>,
 }
 
 impl LocalTarget {
     pub(super) fn resolve(host: Option<Ipv4Addr>) -> std::result::Result<Self, LanStatus> {
         let host = host.filter(Ipv4Addr::is_private).ok_or(LanStatus::MissingHost)?;
-        #[cfg(windows)]
-        let interface = {
-            let routes = super::lan::discover(host).ok_or(LanStatus::NoRoute)?;
-            if !routes.same_subnet {
-                return Err(LanStatus::OffSubnet);
-            }
-            if routes.ambiguous {
-                return Err(LanStatus::Ambiguous);
-            }
-            routes.unique().ok_or(LanStatus::NoRoute)?
-        };
         Ok(Self {
             address: SocketAddrV4::new(host, 32108),
-            #[cfg(windows)]
-            source: interface.source,
-            #[cfg(windows)]
-            interface: Some(interface),
-            #[cfg(not(windows))]
             source: Ipv4Addr::UNSPECIFIED,
         })
     }
 
     fn send(self, socket: &UdpSocket, peer: SocketAddr, data: &[u8]) -> std::io::Result<()> {
-        #[cfg(windows)]
-        if let Some(interface) = self.interface {
-            return interface.send_on_link(socket, *self.address.ip(), peer.port(), data);
-        }
         socket.send_to(data, peer).map(|_| ())
     }
 
@@ -237,13 +215,6 @@ impl Connection {
             if Instant::now() >= next_send {
                 target.send(&udp, peer, &request)
                     .map_err(|_| err("videoNetwork", "视频握手发送失败。"))?;
-                // One directed discovery on the selected link only, after unicast.
-                #[cfg(windows)]
-                if !punched && probes == 1 {
-                    if let Some(interface) = target.interface {
-                        let _ = interface.send_discovery(&udp, target.address.port(), &request);
-                    }
-                }
                 probes += 1;
                 next_send = Instant::now() + if probes <= 2 {
                     Duration::from_millis(350)
@@ -522,8 +493,6 @@ mod tests {
         let target = LocalTarget {
             address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, socket.local_addr().unwrap().port()),
             source: Ipv4Addr::LOCALHOST,
-            #[cfg(windows)]
-            interface: None,
         };
         (target, socket)
     }

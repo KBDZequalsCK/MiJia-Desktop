@@ -12,18 +12,18 @@ catch(error){if(!/not found|HTTP 404/i.test(String(error.stderr))) throw error;}
 if(existing&&!existing.isDraft) throw Error('This version is already public; publish a new version instead of overwriting it.');
 const directory=path.resolve('release-assets'),files=fs.readdirSync(directory).sort().map(name=>path.join(directory,name));
 import {targets,releaseFiles} from './release-platforms.mjs';
-const expectedFiles=new Set([...Object.keys(targets).flatMap(platform=>releaseFiles(version,platform)),'latest.json','SHA256SUMS','SHA256.json']);
-if(files.length!==expectedFiles.size||files.some(file=>!expectedFiles.has(path.basename(file)))) throw Error('Expected six platforms, four Windows signatures, updater metadata and checksum files.');
+const expectedFiles=new Set([...Object.keys(targets).flatMap(platform=>releaseFiles(version,platform)),'SHA256SUMS','SHA256.json']);
+if(files.length!==expectedFiles.size||files.some(file=>!expectedFiles.has(path.basename(file)))) throw Error('Expected both macOS architectures and checksum files.');
 if(!existing){
  const notes=fs.readFileSync('CHANGELOG.md','utf8').split(/^## /m).find(section=>section.startsWith(version+' ')||section.startsWith(version+'\n')||section.startsWith(`[${version}]`));
  if(!notes)throw Error('Missing changelog entry for this release.');
  const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'mijia-release-'));
  try{
   const filename=path.join(temporary,'notes.md');
-  fs.writeFileSync(filename,'## '+notes.trim().replaceAll('(docs/PLATFORMS.md)',`(https://github.com/ALittlePandaMan/mijia-desktop/blob/${commit||tag}/docs/PLATFORMS.md)`)+'\n');
+  fs.writeFileSync(filename,'## '+notes.trim().replaceAll('(docs/PLATFORMS.md)',`(https://github.com/KBDZequalsCK/MiJia-Desktop/blob/${commit||tag}/docs/PLATFORMS.md)`)+'\n');
   execFileSync('gh',['release','create',tag,'--verify-tag','--draft','--title',`米家Desktop ${tag}`,'--notes-file',filename,...(prerelease?['--prerelease']:[])],{stdio:'inherit'});
  }finally{fs.rmSync(temporary,{recursive:true,force:true});}
 }
 execFileSync('gh',['release','upload',tag,...files,'--clobber'],{stdio:'inherit'});
 execFileSync('gh',['release','edit',tag,'--draft=false',`--prerelease=${prerelease}`,`--latest=${!prerelease}`],{stdio:'inherit'});
-console.log(`Published ${tag} with six platform builds.`);
+console.log(`Published ${tag} with Intel and Apple Silicon builds.`);

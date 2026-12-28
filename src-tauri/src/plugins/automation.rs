@@ -21,70 +21,6 @@ pub(super) fn power_epoch() -> u64 {
     power_state().epoch
 }
 
-#[cfg(windows)]
-pub(super) struct PowerSignals(usize);
-
-#[cfg(windows)]
-impl PowerSignals {
-    pub fn register() -> Option<Self> {
-        use std::{ffi::c_void, ptr::null_mut};
-        use windows_sys::Win32::{
-            System::Power::{
-                PowerRegisterSuspendResumeNotification, DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS,
-            },
-            UI::WindowsAndMessaging::{
-                DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND,
-                PBT_APMSUSPEND,
-            },
-        };
-        unsafe extern "system" fn transition(
-            _: *const c_void,
-            event: u32,
-            _: *const c_void,
-        ) -> u32 {
-            let suspended = match event {
-                PBT_APMSUSPEND => true,
-                PBT_APMRESUMESUSPEND | PBT_APMRESUMEAUTOMATIC => false,
-                _ => return 0,
-            };
-            POWER.send_if_modified(|power| {
-                if power.suspended == suspended { return false; }
-                *power = PowerState {
-                    epoch: power.epoch.wrapping_add(1),
-                    suspended,
-                    since: chrono::Utc::now().timestamp_millis(),
-                };
-                true
-            });
-            0
-        }
-        let mut callback = DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
-            Callback: Some(transition),
-            Context: null_mut(),
-        };
-        let mut handle = null_mut();
-        (unsafe {
-            PowerRegisterSuspendResumeNotification(
-                DEVICE_NOTIFY_CALLBACK,
-                (&mut callback as *mut DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS).cast(),
-                &mut handle,
-            )
-        } == 0)
-            .then_some(Self(handle as usize))
-    }
-}
-
-#[cfg(windows)]
-impl Drop for PowerSignals {
-    fn drop(&mut self) {
-        unsafe {
-            windows_sys::Win32::System::Power::PowerUnregisterSuspendResumeNotification(
-                self.0 as _,
-            );
-        }
-    }
-}
-
 impl PluginHost {
     pub(super) fn automation_active(&self, session: Uuid, id: Uuid, task_id: &str) -> Result<bool> {
         let mut inner = self.state()?;
@@ -158,16 +94,7 @@ impl PluginHost {
         {
             return Err(invalid("此连接不支持自动调节。"));
         }
-        #[cfg(windows)]
-        let restore_fan = endpoint.broker.is_some() && {
-            model.system.as_ref().is_some_and(|system| system.channels.iter().any(|(id, channel)| {
-                channel.operation == Operation::Write && tick.writes.contains(&channel.control)
-                    && matches!(system.operations.get(id), Some(mijia_plugin_contract::system::InlineRule::GpuFan { .. }))
-            }))
-        };
         let may_resume = endpoint.broker.is_none();
-        #[cfg(windows)]
-        let broker_at_start = endpoint.broker.clone();
         let task = endpoint.cancel.child_token();
         endpoint.automation.insert(task_id.into(), task.clone());
         let task_id: Arc<str> = Arc::from(task_id);
@@ -180,19 +107,6 @@ impl PluginHost {
                 let _ = Box::pin(host.run_automation(session, id, task_id, &task, power, may_resume)).await;
             }
             task.cancel();
-            #[cfg(windows)]
-            if let Some(broker) = broker_at_start.filter(|_| restore_fan || power_epoch() != epoch) {
-                broker.revoke();
-                if let Ok(mut inner) = host.state() {
-                    if let Ok((page, _)) = scoped(&mut inner, session) {
-                        if let Some(endpoint) = page.endpoints.get_mut(&id) {
-                            if endpoint.broker.as_ref().is_some_and(|current| current.same_session(&broker)) {
-                                endpoint.broker = None;
-                            }
-                        }
-                    }
-                }
-            }
         });
         Ok(true)
     }

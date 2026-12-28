@@ -1,38 +1,36 @@
 # Mijia Desktop (米家桌面版 / 米家 Desktop)
 
-> Mijia Desktop (米家桌面版 / mijia-desktop) is a free, open-source third-party Xiaomi Home (Mi Home) desktop client for Windows with experimental ARM64, macOS and Linux builds, built with Tauri 2, Rust, and TypeScript.
+> Mijia Desktop (米家桌面版 / mijia-desktop) is a free, open-source third-party Xiaomi Home (Mi Home) desktop client for macOS 12 and later (Apple silicon arm64 and Intel x64), built with Tauri 2, Rust, and TypeScript.
 
-Mijia Desktop lets users sign in by scanning a QR code with the Xiaomi Home mobile app to control smart home devices by room on a Windows PC, pin interactive device widgets to the Windows desktop, monitor multiple Xiaomi/Mijia cameras on one screen with local snapshots and recording, and connect compatible AI assistants via an embedded Model Context Protocol (MCP) server. Mijia Desktop is an independent open-source project licensed under MIT and is unaffiliated with Xiaomi or Mijia.
+Mijia Desktop lets Mac users sign in by scanning a QR code with the Xiaomi Home mobile app to control smart home devices by room, customize in-app home card sizes with direct large-card controls on supported devices, monitor multiple Xiaomi/Mijia cameras on one screen with local snapshots and recording, and connect compatible AI assistants via an embedded Model Context Protocol (MCP) server. Mijia Desktop is an independent open-source project licensed under MIT and is unaffiliated with Xiaomi or Mijia.
 
 ## Official Links
 
-- [Official Website (中文官网)](https://mijia.panda626.site/): Product overview, interactive browser showcase, MCP introduction, and download links for available builds.
-- [English Overview (英文介绍)](https://mijia.panda626.site/en/): English product overview, features, and downloads for Mijia Desktop (Xiaomi Home / Mi Home Windows client).
-- [Download (米家电脑版下载)](https://mijia.panda626.site/download/) · [English downloads](https://mijia.panda626.site/en/download/)
+- [Official Website (中文官网)](https://mijia.panda626.site/): Product overview, interactive browser showcase, MCP introduction, and download links for macOS builds.
+- [English Overview (英文介绍)](https://mijia.panda626.site/en/): English product overview, features, and downloads for Mijia Desktop (Xiaomi Home / Mi Home macOS client).
+- [Download (米家 Mac 版下载)](https://mijia.panda626.site/download/) · [English downloads](https://mijia.panda626.site/en/download/)
 - [使用指南](https://mijia.panda626.site/guide/) · [Setup](https://mijia.panda626.site/en/guide/)
 - [摄像机监控](https://mijia.panda626.site/camera/) · [Camera monitoring](https://mijia.panda626.site/en/camera/)
-- [桌面小组件](https://mijia.panda626.site/widgets/) · [Desktop widgets](https://mijia.panda626.site/en/widgets/)
 - [智能家居 MCP](https://mijia.panda626.site/mcp/) · [Smart home MCP](https://mijia.panda626.site/en/mcp/)
 - [更新日志](https://mijia.panda626.site/changelog/) · [Release notes](https://mijia.panda626.site/en/changelog/)
 - [常见问题](https://mijia.panda626.site/faq/) · [FAQ](https://mijia.panda626.site/en/faq/)
 - [Interactive Browser Demo (在线演示)](https://mijia.panda626.site/demo/): Try simulated room device cards, climate/lighting controls, and the four-camera monitoring wall directly in a web browser without signing in.
-- [GitHub Repository](https://github.com/ALittlePandaMan/mijia-desktop): Source code, issue tracker, release history, and contributor documentation.
-- [Latest Release](https://github.com/ALittlePandaMan/mijia-desktop/releases/latest): Check the published assets for Windows installers and portable ZIPs, Linux DEB/RPM packages, and macOS DMGs and application archives. Linux and macOS omit desktop widgets, Windows device notifications and the bundled FFmpeg fallback.
+- [GitHub Repository](https://github.com/KBDZequalsCK/MiJia-Desktop): Source code, issue tracker, release history, and contributor documentation.
+- [Latest Release](https://github.com/KBDZequalsCK/MiJia-Desktop/releases/latest): Provides the DMG disk image and .app.tar.gz app archive published for the current version. The published `v0.1.10` release carries the Intel (macos-x64) build; the Apple silicon (macos-arm64) build appears on the download page once it is published. Live video uses WebKit system decoding (some H.265 or nonstandard camera streams may not play), and updates are installed by manually replacing the app with no in-app updater. The app is locally signed and not notarized by Apple, so open it with right-click → Open (「打开」) on first launch.
 
 ## Core Capabilities
 
-- Smart Home Control on Windows (米家电脑控制 / 按房间管理设备): Switch households and rooms, inspect sensor history charts, and control lights, air conditioners, fans, curtains, switches, washers, airers, and other Xiaomi Home devices.
-- Windows Desktop Widgets (米家桌面小组件): Pin frequently used device cards directly onto the Windows desktop with per-monitor grid layout and small/medium/large card sizes.
-- Multi-Camera Monitoring Wall (米家摄像头电脑版 / 米家多路监控): Watch multiple Xiaomi/Mijia security cameras simultaneously across one or more homes, zoom into a single feed, enter full screen, and save snapshots or video recordings locally.
+- Smart Home Control on macOS (米家 Mac 控制 / 按房间管理设备): Switch households and rooms, inspect sensor history charts, and control lights, air conditioners, fans, curtains, switches, washers, airers, and other Xiaomi Home devices.
+- In-App Home Card Sizes (首页卡片尺寸与快捷控制): Switch home cards between small, medium, and large sizes; supported large cards adjust temperature, brightness, or curtain position directly.
+- Multi-Camera Monitoring Wall (米家摄像头多路监控): Watch multiple Xiaomi/Mijia security cameras simultaneously across one or more homes, zoom into a single feed, open up to four mini player windows (小窗模式), enter full screen, and save snapshots or video recordings locally.
 - Smart Home MCP Server (米家 MCP): Local Streamable HTTP Model Context Protocol server enabling AI assistants to list devices, query readings, control appliances, and trigger scenes through Xiaomi Home cloud execution.
 - Independent Plugin Store (独立插件商店): Discover, install, and manage standalone plugins with explicit permission review.
 
 ## Documentation
 
-- [Chinese README (中文说明与下载指南)](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/README.md): Installation steps, installer vs. portable comparison, features, plugins, and building from source.
-- [English README (English Setup & Features)](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/README.en.md): English installation guide, feature summary, plugin usage, and build prerequisites.
-- [Platform Support & Data Boundaries](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/PLATFORMS.md): Windows 10/11 x64 requirements (Microsoft Edge WebView2 Runtime), local credential storage, and capability boundaries.
-- [Smart Home MCP Guide](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/MCP.md): MCP server configuration, Bearer authentication, household delegation, and seven registered tools.
-- [Desktop Widgets Guide](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/DESKTOP_WIDGETS.md): Multi-monitor desktop card pinning, grid spacing, and layout persistence.
-- [Video Playback & Compatibility](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/VIDEO_PLAYBACK.md): Camera live view, bundled FFmpeg software fallback decoding, and media capabilities.
-- [Changelog (更新日志)](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/CHANGELOG.md): Version release notes and user-visible improvements.
+- [Chinese README (中文说明与下载指南)](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/README.md): 关于本项目（macOS 适配与相对上游改动）、下载与安装（DMG 与首次右键打开）、从源码构建、功能（含设备适配、视频播放、插件开发与 MCP 文档链接）、平台说明、反馈与许可。
+- [English README (English Setup & Features)](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/README.en.md): About this project and macOS changes, download and first-launch steps, building from source, features and documentation links, platform notes, feedback, and license.
+- [Platform Support & Data Boundaries](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/PLATFORMS.md): macOS 12+ 要求、WebKit 系统解码、0600（权限 600）私有文件凭据存储、手动替换更新与功能边界。
+- [Smart Home MCP Guide](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/MCP.md): MCP server configuration, Bearer authentication, household delegation, and seven registered tools.
+- [Video Playback & Compatibility](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/VIDEO_PLAYBACK.md): macOS live video via WebKit system decoding and mpegts.js/MSE, Rust Opus audio and talk, and H.265/nonstandard stream limits.
+- [Changelog (更新日志)](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/CHANGELOG.md): Version release notes and user-visible improvements.

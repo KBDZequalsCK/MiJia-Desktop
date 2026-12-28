@@ -430,10 +430,11 @@ async function run(packets:CameraEvent[]){
  render();check('scope defaults to current household',root.querySelector('[data-focus-key=monitor-all-homes]')?.getAttribute('aria-pressed')==='false');
  check('old household exclusions remain selected',root.querySelectorAll('.settings-monitor-device input:checked').length===1);
  check('monitor settings omit the retired low-power mode',!root.textContent?.includes('低配监控')&&!!root.querySelector('[data-focus-key=monitor-mode]'));
- const noop=async()=>{};
- const titlebar=mountDesktopFrame({minimize:noop,toggleMaximize:noop,close:noop,startDragging:noop,isMaximized:async()=>false,onResized:async()=>()=>{}});
+ const titlebar=mountDesktopFrame({toggleMaximize:async()=>{},startDragging:async()=>{},onResized:async()=>()=>{}});
  const actions=titlebar.querySelector<HTMLElement>('.desktop-monitor-actions')!;
- check('monitor title buttons are hidden on cold startup before loading the monitor wall',getComputedStyle(actions).display==='none'&&titlebar.querySelectorAll('.desktop-window-button').length===3);
+ check('monitor native titlebar draws no custom captions or title and hides monitor actions on cold startup',
+  titlebar.querySelectorAll('.desktop-window-button,.desktop-window-actions,.desktop-title-drag > span,.desktop-title-drag > img,.desktop-title-drag > .icon').length===0&&
+  titlebar.querySelector('.desktop-title-drag')?.textContent===''&&getComputedStyle(titlebar).getPropertyValue('--desktop-title-height').trim()==='32px'&&titlebar.getBoundingClientRect().height===32&&getComputedStyle(actions).display==='none');
  click('monitor-all-homes');await wait();await wait();
  check('selecting all homes loads metadata but never starts a stream',calls.every(c=>c.command==='catalog')&&!prefs.monitor!.enabled);
  check('all homes use continuous device rows without empty household headings',root.querySelectorAll('.settings-monitor-device').length===3&&!root.querySelector('.settings-monitor-home-title')&&!root.textContent!.includes('家庭 empty'));

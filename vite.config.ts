@@ -1,8 +1,5 @@
 import { defineConfig } from 'vite';
-import {widgetBoundary} from './scripts/widget-boundary.mjs';
-
 export default defineConfig({
-  plugins:[widgetBoundary()],
   clearScreen: false,
   envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
   optimizeDeps: {
@@ -22,5 +19,5 @@ export default defineConfig({
     host: '127.0.0.1',
     watch: { ignored: ['**/src-tauri/**', '**/plugins/target/**', '**/plugins/dist/**', '**/research/**', '**/.tools/**', '**/deliverables/**', '**/licenses/**', '**/*.apk'] },
   },
-  build: { target: 'es2022',rollupOptions:{input:{main:'index.html',widget:'widget.html',monitor:'monitor.html',cameraMini:'camera-mini.html'}} },
+  build: { target: 'es2022',rollupOptions:{input:{main:'index.html',monitor:'monitor.html',cameraMini:'camera-mini.html'}} },
 });

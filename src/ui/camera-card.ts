@@ -16,7 +16,7 @@ import type {AppError,Device,DeviceContext} from '../types';
 import './camera-card.css';
 import type {CameraLensRecovery} from '../camera-lens-recovery';
 
-export type CameraCardSource={target:DeviceContext}|{widgetId:string};
+export type CameraCardSource={target:DeviceContext};
 type RestingState='idle'|'paused';
 type State=RestingState|'loading'|'playing'|'error';
 export interface CameraCardHandoff {

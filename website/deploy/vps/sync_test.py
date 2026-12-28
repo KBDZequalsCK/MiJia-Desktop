@@ -59,7 +59,7 @@ class WebsiteSyncTest(unittest.TestCase):
             root = Path(build)
             (root / "en").mkdir()
             for page in (root / "index.html", root / "en/index.html"):
-                page.write_text('<head></head><a href="https://github.com/ALittlePandaMan/mijia-desktop/issues">')
+                page.write_text('<head></head><a href="https://github.com/KBDZequalsCK/MiJia-Desktop/issues">')
             link_feedback(root)
             link_feedback(root)
             self.assertIn('href="/feedback/"', (root / "index.html").read_text())

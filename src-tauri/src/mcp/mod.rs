@@ -24,7 +24,7 @@ pub struct Engine {
     assistant_jobs: Mutex<HashMap<String, tokio_util::sync::CancellationToken>>,
     assistant_dispatch: crate::cloud_assistant::dispatch::Dispatcher,
     control_admission: Mutex<()>,
-    account: Mutex<Option<String>>,
+    account: Mutex<Option<Arc<crate::cloud::Cloud>>>,
     directory: crate::mcp_core::directory::Directory,
     pub calls: Semaphore,
     pub key_epoch: Arc<std::sync::atomic::AtomicU64>,
@@ -37,6 +37,17 @@ fn field<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
         .as_str()
         .filter(|s| !s.is_empty() && s.chars().count() <= 2000)
         .ok_or_else(invalid)
+}
+fn account_changed(
+    previous: Option<&crate::cloud::Cloud>,
+    current: Option<&crate::cloud::Cloud>,
+) -> bool {
+    match (previous, current) {
+        (Some(previous), Some(current)) => previous.credentials.user_id != current.credentials.user_id
+            || previous.credentials.region != current.credentials.region,
+        (None, None) => false,
+        _ => true,
+    }
 }
 impl Engine {
     pub fn new(app: tauri::AppHandle, settings: Arc<Store>) -> Arc<Self> {
@@ -69,11 +80,11 @@ impl Engine {
         if let Ok(e) = &self.executor {
             let _ = e.journal.maintain();
         }
-        let scope = self.scope().await.ok();
+        let cloud = self.app.state::<AppState>().cloud().await.ok();
         let changed = {
             let mut old = self.account.lock().await;
-            let changed = *old != scope;
-            *old = scope;
+            let changed = account_changed(old.as_ref().map(Arc::as_ref), cloud.as_ref().map(Arc::as_ref));
+            *old = cloud;
             changed
         };
         if changed {
@@ -336,6 +347,30 @@ impl ServerHandler for Handler {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn account_watcher_distinguishes_identity_changes_from_credential_renewal() {
+        use std::sync::Arc;
+        fn cloud(user_id: &str, region: &str) -> Arc<crate::cloud::Cloud> {
+            Arc::new(crate::cloud::Cloud::new(crate::auth::Credentials {
+                user_id: user_id.into(),
+                security: "AAAAAAAAAAAAAAAAAAAAAA==".into(),
+                service_token: "offline-fixture".into(),
+                region: region.into(),
+                device_id: "offline-fixture-device".into(),
+                service_id: "mijia".into(),
+                c_user_id: "offline-fixture-user".into(),
+            }).unwrap())
+        }
+        let original = cloud("1", "cn");
+        assert!(!super::account_changed(None, None));
+        assert!(super::account_changed(None, Some(original.as_ref())));
+        assert!(!super::account_changed(Some(original.as_ref()), Some(original.as_ref())));
+        assert!(!super::account_changed(Some(original.as_ref()), Some(cloud("1", "cn").as_ref())));
+        assert!(super::account_changed(Some(original.as_ref()), Some(cloud("2", "cn").as_ref())));
+        assert!(super::account_changed(Some(original.as_ref()), Some(cloud("1", "de").as_ref())));
+        assert!(super::account_changed(Some(original.as_ref()), None));
+    }
+
     #[test]
     fn mcp_entry_future_fits_windows_stack_budget() {
         std::thread::Builder::new()

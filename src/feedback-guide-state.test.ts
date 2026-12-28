@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FeedbackGuideState, GUIDE_SCREENS, feedbackGuideVersionEligible, type GuideContext } from './feedback-guide-state';
 
-const home: GuideContext = { version: '0.1.7', login: 0, updateCleared: true, foreground: true, screen: 'home' };
+const home: GuideContext = { version: '0.1.7', login: 0, foreground: true, screen: 'home' };
 
 describe('feedback guide eligibility', () => {
   it.each(['0.1.7', '0.1.7-rc.1', '0.1.7+build.007', '0.1.8', '0.1.10', '0.2.0', '1.0.0'])('accepts %s', version => {
@@ -15,7 +15,7 @@ describe('feedback guide eligibility', () => {
     expect(guide.canStart(home)).toBe(false);
     guide.read(false);
     for (const busy of [{ login: undefined }, { version: undefined }, { screen: 'settings' }, { screen: 'busy' },
-      { screen: 'accountMenu' }, { foreground: false }, { updateCleared: false }] as const) {
+      { screen: 'accountMenu' }, { foreground: false }] as const) {
       expect(guide.canStart({ ...home, ...busy })).toBe(false);
     }
     expect(guide.start(home)).toBe(true);

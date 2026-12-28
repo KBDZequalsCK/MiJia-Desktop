@@ -63,17 +63,26 @@ export function fryerMatches(r:FryerSnapshot,c:FryerChange):boolean {
  return c.operation==='pause'?r.status===2:c.operation==='resume'?fryerCooking(r.status):!fryerActive(r.status);
 }
 export class FryerState {
- private state:ReportOperations<FryerSnapshot,FryerChange&{requestedAt:number}>;private tick?:ReturnType<typeof setInterval>;private zeroKey='';private clock?:FryerSnapshot;private clockIdentity='';private zeroReadAt=0;
+ private state:ReportOperations<FryerSnapshot,FryerChange&{requestedAt:number}>;private tick?:ReturnType<typeof setTimeout>;private zeroKey='';private clock?:FryerSnapshot;private clockIdentity='';private zeroReadAt=0;
  constructor(api:{read:(c:DeviceContext)=>Promise<FryerSnapshot>;change:(c:DeviceContext,baseline:string,change:FryerChange)=>Promise<{report:FryerSnapshot;confirmed:boolean}>},private changed:()=>void,failed:(e:AppError)=>void){
-  this.state=new ReportOperations<FryerSnapshot,FryerChange&{requestedAt:number}>({read:api.read,send:(c,r,i)=>{const {requestedAt:_,...change}=i;return api.change(c,r.revision,change);},validate:(r,c)=>{if(r.did!==c.did||r.model!==fryerModel||!r.revision||!Number.isFinite(r.fetchedAt)||![r.minutes,r.temperature,r.leftMinutes,r.mode,r.status,r.fault].every(Number.isFinite))throw Error('炸锅状态与当前设备不匹配。');},key:i=>i.operation==='adjust'?'settings':'task',supersedes:i=>i.operation==='stop'?['settings']:[],project:(r,c)=>projectFryer(this.withClock(r),c,c.requestedAt),matches:fryerMatches,accepted:(_c,r)=>{this.clock=anchorFryerClock(this.clock,r);},interval:5000},changed,failed);
+  this.state=new ReportOperations<FryerSnapshot,FryerChange&{requestedAt:number}>({read:api.read,send:(c,r,i)=>{const {requestedAt:_,...change}=i;return api.change(c,r.revision,change);},validate:(r,c)=>{if(r.did!==c.did||r.model!==fryerModel||!r.revision||!Number.isFinite(r.fetchedAt)||![r.minutes,r.temperature,r.leftMinutes,r.mode,r.status,r.fault].every(Number.isFinite))throw Error('炸锅状态与当前设备不匹配。');},key:i=>i.operation==='adjust'?'settings':'task',supersedes:i=>i.operation==='stop'?['settings']:[],project:(r,c)=>projectFryer(this.withClock(r),c,c.requestedAt),matches:fryerMatches,accepted:(_c,r)=>{this.clock=anchorFryerClock(this.clock,r);},interval:5000},()=>{this.startTick();changed();},failed);
  }
  private withClock(r:FryerSnapshot):FryerSnapshot{return r.clockAt!==undefined||!this.clock||r.did!==this.clock.did||r.fetchedAt!==this.clock.fetchedAt||r.revision!==this.clock.revision?r:{...r,clockAt:this.clock.clockAt,clockSeconds:this.clock.clockSeconds,reservationFinishAt:this.clock.reservationFinishAt};}
  get report(){const r=this.state.report;return r?this.withClock(r):undefined;}get actual(){return this.state.actual;}get error(){return this.state.error;}get pending(){return this.state.pending;}get sending(){return this.state.sending;}get taskPending(){return this.state.intents.some(i=>i.operation!=='adjust');}get loading(){return this.state.loading;}
  private resourcePaused=false;private bound=false;
- private startTick():void{clearInterval(this.tick);this.tick=undefined;if(!this.bound||this.resourcePaused)return;this.tick=setInterval(()=>{const r=this.report;if(!r)return;const finish=fryerFinish(r);if(finish!==undefined&&finish<=Date.now()/1000){const key=`${r.revision}:${r.fetchedAt}`;if(this.zeroKey!==key&&Date.now()-this.zeroReadAt>=5000){this.zeroKey=key;this.zeroReadAt=Date.now();void this.read();}}this.changed();},1000);}
+ private startTick():void{
+  clearTimeout(this.tick);this.tick=undefined;if(!this.bound||this.resourcePaused)return;
+  const r=this.report,finish=r?fryerFinish(r):undefined;if(!r||finish===undefined)return;
+  const now=Date.now()/1000,deadline=finish<=now?now+5:Math.min(finish,Math.floor(now/60)*60+60);
+  this.tick=setTimeout(()=>{
+   this.tick=undefined;const r=this.report;if(!r)return;const finish=fryerFinish(r);
+   if(finish!==undefined&&finish<=Date.now()/1000){const key=`${r.revision}:${r.fetchedAt}`;if(this.zeroKey!==key&&Date.now()-this.zeroReadAt>=5000){this.zeroKey=key;this.zeroReadAt=Date.now();void this.read();}this.startTick();return;}
+   this.changed();this.startTick();
+  },Math.max(0,(deadline-now)*1000));
+ }
  setResourcePaused(paused:boolean):void{if(this.resourcePaused===paused)return;this.resourcePaused=paused;this.startTick();if(!paused&&this.bound)this.changed();}
  bind(c:DeviceContext,scope:string){const identity=JSON.stringify([scope,c]);if(identity!==this.clockIdentity){this.clockIdentity=identity;this.clock=undefined;this.zeroKey='';}this.state.bind(c,scope);this.bound=true;this.startTick();}
 
- close(){this.bound=false;clearInterval(this.tick);this.tick=undefined;this.clock=undefined;this.state.close();}read(){return this.state.read();}
+ close(){this.bound=false;clearTimeout(this.tick);this.tick=undefined;this.clock=undefined;this.state.close();}read(){return this.state.read();}
  change(c:FryerChange){return this.state.change({...c,requestedAt:Date.now()/1000});}
 }

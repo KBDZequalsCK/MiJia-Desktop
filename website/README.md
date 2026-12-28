@@ -1,6 +1,6 @@
 # 米家Desktop 宣传页
 
-[项目官网](https://mijia.panda626.site/)、[英文介绍页](https://mijia.panda626.site/en/)和[交互演示](https://mijia.panda626.site/demo/)使用 Next.js 静态导出，并提供 [llms.txt](public/llms.txt) 便于 AI 检索工具读取准确的项目定位与链接。这里维护中英文介绍、MCP 说明、设备界面演示和监控示例。设备演示使用模拟数据，监控演示使用与[主项目 README](../README.md#多路摄像机监控)相同的四幅合成场景。
+[项目官网](https://mijia.panda626.site/)、[英文介绍页](https://mijia.panda626.site/en/)和[交互演示](https://mijia.panda626.site/demo/)使用 Next.js 静态导出，并提供 [llms.txt](public/llms.txt) 便于 AI 检索工具读取准确的项目定位与链接。这里维护中英文介绍、MCP 说明、设备界面演示和监控示例。设备演示使用模拟数据，监控演示使用四幅合成场景呈现[主项目 README](../README.md#功能)中的多路摄像头监控。
 
 ## 本地开发
 
@@ -22,9 +22,9 @@
 
 ## 发布与素材
 
-Website 工作流在 PR 中执行检查，合并到 main 后发布到 GitHub Pages。正式版发布工作流完成后自动刷新网站，手动发布或编辑 GitHub Release 也会排队刷新。站点每日重建，采集 GitHub 星标和正式版 Windows 安装包、便携包的累计下载次数。
+Website 工作流在 PR 中执行检查，合并到 main 后发布到 GitHub Pages。正式版发布工作流完成后自动刷新网站，手动发布或编辑 GitHub Release 也会排队刷新。站点每日重建，采集 GitHub 星标和正式版 macOS 安装包（DMG 与 .app.tar.gz）的累计下载次数。
 
-静态首页先显示构建快照中的星标数、累计下载量和下载链接。浏览器加载后读取 GitHub 的仓库统计、正式版 Windows 安装包与便携版的累计下载量及最新正式版链接。遇到限流、离线或超时时保留快照。使用 `npm run stats:sync` 更新源码快照，也可用 `npm run stats:sync -- --use-gh` 走本地 GitHub CLI。网盘入口位于 `app/promo.tsx` 的下载区，各网盘文件由维护者更新。
+静态首页先显示构建快照中的星标数、累计下载量和下载链接。浏览器加载后读取 GitHub 的仓库统计、正式版 macOS 安装包（DMG 与 .app.tar.gz）的累计下载量及最新正式版链接。遇到限流、离线或超时时保留快照。使用 `npm run stats:sync` 更新源码快照，也可用 `npm run stats:sync -- --use-gh` 走本地 GitHub CLI。网盘入口位于 `app/download-page.tsx` 的下载页（`/download/` 与 `/en/download/`），网盘文件由维护者更新。
 
 ### 设备问题反馈
 

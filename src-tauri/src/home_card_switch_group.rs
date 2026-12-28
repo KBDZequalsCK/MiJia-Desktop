@@ -117,7 +117,7 @@ impl GroupPlan {
 }
 
 fn describe(device: &Device, panel: DevicePanel, props: Vec<Property>, revision: u64, read_started_at: u64) -> Option<(HomeCardEntry, Vec<Property>)> {
-    let id = format!("switch-group:{}", crate::widget_layout::device_fingerprint(device));
+    let id = format!("switch-group:{}", crate::device_identity::device_fingerprint(device));
     let eligible = eligible(&panel, props);
     let first = eligible.first()?;
     let members: Vec<_> = eligible

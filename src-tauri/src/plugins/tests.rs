@@ -157,8 +157,6 @@ async fn published_mchose_package_installs_with_its_catalog_pin() {
         client: OnceLock::new(),
         inner: Mutex::new(Inner { store: None, page: None }),
         workers: Semaphore::new(1),
-        #[cfg(windows)]
-        device_changes: OnceLock::new(),
     };
     let session = Uuid::new_v4();
     host.open(session).unwrap();
@@ -1174,8 +1172,6 @@ async fn restricted_hid_installation_uses_the_same_digest_pinning_for_both_sourc
         client: OnceLock::new(),
         inner: Mutex::new(Inner { store: None, page: None }),
         workers: Semaphore::new(1),
-        #[cfg(windows)]
-        device_changes: OnceLock::new(),
     };
     let session = Uuid::new_v4();
     host.open(session).unwrap();
@@ -1346,8 +1342,6 @@ async fn packaged_gatt_adapter_installs_after_confirmation_and_reads_mock_pulse(
         client: OnceLock::new(),
         inner: Mutex::new(Inner { store: None, page: None }),
         workers: Semaphore::new(1),
-        #[cfg(windows)]
-        device_changes: OnceLock::new(),
     };
     let session = Uuid::new_v4();
     host.open(session).unwrap();
@@ -1550,8 +1544,6 @@ async fn local_http_zip_rebinds_one_card_and_controls_two_independent_mock_devic
     let host = PluginHost {
         root: dir.path().into(), client: OnceLock::new(), inner: Mutex::new(Inner { store: None, page: None }),
         workers: Semaphore::new(1),
-        #[cfg(windows)]
-        device_changes: OnceLock::new(),
     };
     let session = Uuid::new_v4();
     let plugin = "wled-example";
@@ -1652,8 +1644,6 @@ async fn gpu_zip_installs_reads_writes_and_uninstalls_with_mock_transport() {
         client: OnceLock::new(),
         inner: Mutex::new(Inner { store: None, page: None }),
         workers: Semaphore::new(1),
-        #[cfg(windows)]
-        device_changes: OnceLock::new(),
     };
     let session = Uuid::new_v4();
     host.open(session).unwrap();

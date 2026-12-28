@@ -17,7 +17,7 @@ await mkdir(dirname(outputPath), { recursive: true });
 
 const port = Number(process.env.MIJIA_GEOMETRY_PORT ?? 1451);
 const cdp = Number(process.env.MIJIA_GEOMETRY_CDP ?? 9471);
-const chromePath = process.env.MIJIA_TEST_BROWSER ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const chromePath = process.env.MIJIA_TEST_BROWSER ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 await access(chromePath);
 const origin = `http://127.0.0.1:${port}`;
 const profile = join(dirname(outputPath), `chrome-${process.pid}`);

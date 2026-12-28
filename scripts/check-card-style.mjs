@@ -23,10 +23,10 @@ try{
   check(`${width}px shortcut wins overlapping resize hit regions`,hit);
  }
  await client.evaluate('window.cardFixture.setEdit(true)');
- check('editing cards contain no resize dots, handles or diagonal cursor',await client.evaluate(`!document.querySelector('.card-resize-handle,.widget-resize')&&[...document.querySelectorAll('.device-card *')].every(n=>!getComputedStyle(n).cursor.includes('resize'))`));
- await client.evaluate('window.cardFixture.setEdit(false);window.cardFixture.setDesktop(true)');
+ check('editing cards contain no resize dots, handles or diagonal cursor',await client.evaluate(`!document.querySelector('.card-resize-handle')&&[...document.querySelectorAll('.device-card *')].every(n=>!getComputedStyle(n).cursor.includes('resize'))`));
+ await client.evaluate('window.cardFixture.setEdit(false)');
  const card=(await client.evaluate('window.cardFixture.snapshot()')).cards[0];await client.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:card.x+card.width/2,y:card.y+card.height/2,button:'none',buttons:0});await delay(160);
- check('desktop hover never creates resize affordances',await client.evaluate(`!document.querySelector('.card-resize-handle,.widget-resize')`));
+ check('desktop hover never creates resize affordances',await client.evaluate(`!document.querySelector('.card-resize-handle')`));
  check('style changes retain every artwork and shortcut node',await client.evaluate('window.cardFixture.stable()'));
  check('style checks send no mock device action',await client.evaluate('window.cardFixture.snapshot().writes===0'));
  await client.call('Page.captureScreenshot',{format:'png'}).then(r=>writeFile('.tools/card-style-browser.png',Buffer.from(r.data,'base64')));console.log(JSON.stringify(checks));

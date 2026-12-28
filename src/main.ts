@@ -19,7 +19,6 @@ import {confirmGroupCaption,projectCardStatus,retainConfirmedStatus} from './hom
 import type {DisplayIntent} from './local-display-intent';
 import type {UiSubmission,UiReadbackFailure} from './ui-control-events';
 import {SHARED_DEVICES_HOME_ID,SHARED_DEVICES_ROOM_ID,SHARED_DEVICES_ROOM_NAME,type CardControlResult} from './types';
-import {desktopWidgets,WidgetRevisions,externalIntentSupersedes,type WidgetSupport,type WidgetView} from './desktop-widgets';
 import {deviceArtwork as renderDeviceArtwork} from './ui/device-artwork';
 import {deviceUnavailableContent,deviceUnavailablePage} from './ui/device-unavailable';
 import type { DevicePresenterHost } from './ui/device-presenters';
@@ -30,7 +29,6 @@ import type {MonitorReorder} from './ui/monitor-reorder';
 import {clearFeedbackCamera,observeFeedback} from './feedback-camera';
 import {ApplicationSettingsController} from './ui/application-settings';
 import type {StartupMonitorTarget} from './application-settings';
-import {showAppUpdateResult} from './ui/app-update-result';
 import {FeedbackGuideController} from './ui/feedback-guide';
 import type {GuideContext} from './feedback-guide-state';
 import {isTauri,invoke} from '@tauri-apps/api/core';
@@ -66,9 +64,7 @@ import './style.css';
 import './login.css';
 import './theme.css';
 import './ui/quiet-feedback.css';
-import { api,notificationApi } from './api';
-import {windowsClient} from './platform';
-import {noticeDestination} from './notifications';
+import {api} from './api';
 import { PropertyOperations,type PropertyReply } from './property-operations';
 import {cardActive,cardCaption,cardDisplay,cardReportedIntent} from './home-cards';
 import {RouterState,routerPageEligible,routerRefreshInterval} from './router';
@@ -294,8 +290,6 @@ export class App {
   private cameraGallery?:CameraGallery;
   private cameraHandoff?:CameraCardHandoff;
   private cameraOpenGesture=false;
-  private noticePaused=false;
-  private noticePending=false;
   private prepareOpeningCameraHandoff?:()=>CameraCardHandoff|undefined;
   private cameraCardsScheduled=false;
   private scheduleCameraCards():void {
@@ -384,7 +378,7 @@ export class App {
     if(result.submitted){this.templateCards?.sessions.get(result.did)?.receive(result);return;}
     if(result.confirmation){this.templateCards?.sessions.get(result.did)?.receive(result);this.updateCardPresentationViews();return;}
     const session=this.templateCards?.sessions.get(result.did);if(session&&!session.accept(result.presentation??undefined))return;
-    this.acceptDesktopCard(result.did,result.card,result.status);this.homeCardChanged();this.updateCardPresentationViews();
+    this.acceptHomeCard(result.did,result.card,result.status);this.homeCardChanged();this.updateCardPresentationViews();
   }
   private switchGroups=new Map<string,SwitchGroupSession>();
   private switchGroupSession(card:HomeCardEntry):SwitchGroupSession|undefined{
@@ -411,98 +405,12 @@ export class App {
     }
   }
   private acceptUiReadbackFailure(event:UiReadbackFailure):void{if(this.snapshot?.homeId!==event.homeId||this.session?.userId!==event.userId||this.session.region!==event.region)return;for(const did of event.dids)for(const field of event.fields){const[siid,piid]=field.id.split(':').map(Number);this.propertyOps.rejectNative(this.operationKey(did,siid,piid),field.sequence);this.templateCards?.sessions.get(did)?.rejectNative(field.id,field.sequence);this.switchGroups?.get(did)?.rejectNative(field.id,field.sequence);}}
-  private widgetSupport:WidgetSupport={supported:false,reason:null,pins:[]};
-  private widgetRevisions=new WidgetRevisions();
-  private widgetIntents=new Map<string,HomeCardIntent>();
-  private async refreshWidgetSupport():Promise<void>{try{this.widgetSupport=await desktopWidgets.support();}catch{this.widgetSupport={supported:false,reason:null,pins:[]};}}
-  private acceptWidget(view:WidgetView):void{
-    if(view.homeId!==this.snapshot?.homeId||!view.device||!this.widgetRevisions.accept(view.homeId,view.device.did,view.revision))return;
-    if(view.pending)this.acceptForeignCardIntent(view.device.did,view.pending,view.origin);
-    if(view.pending)this.widgetIntents.set(view.device.did,view.pending);else this.widgetIntents.delete(view.device.did);
-    this.acceptDesktopCard(view.device.did,view.card,view.status);this.homeCardChanged();
-  }
-  private acceptForeignCardIntent(did:string,intent:HomeCardIntent,origin?:string|null):void{
-    if(externalIntentSupersedes('main',origin,intent,this.homeCardOps.get(did)?.target))this.homeCardOps.cancel(did,false);
-    const card=this.homeCards?.cards.find(c=>c.did===did);if(!card)return;
-    const key=this.operationKey(did,card.binding.siid,card.binding.piid);
-    if(externalIntentSupersedes('main',origin,intent,this.propertyOps.get(key)?.target))this.propertyOps.cancel(key,false);
-  }
-  private acceptDesktopCard(did:string,card:HomeCardEntry|null|undefined,status:import('./types').HomeCardStatus|null|undefined):void{
+  private acceptHomeCard(did:string,card:HomeCardEntry|null|undefined,status:import('./types').HomeCardStatus|null|undefined):void{
     if(!this.homeCards)return;
     const previous=this.homeCards.statuses?.find(s=>s.did===did);
     if(status?.revision!=null&&previous?.revision!=null&&status.revision<previous.revision)return;
     if(card)this.homeCards={...this.homeCards,cards:[...this.homeCards.cards.filter(c=>c.did!==did),card]};
     if(status)this.homeCards={...this.homeCards,statuses:[...(this.homeCards.statuses??[]).filter(s=>s.did!==did),retainConfirmedStatus(previous,status)]};
-  }
-  private widgetCameraFullscreen=false;
-  private widgetOpening?:{homeId:string;did:string;fullscreen:boolean;session:SessionView};
-  private enterWidgetCameraFullscreen():void{
-    if(this.widgetCameraFullscreen)return;
-    this.widgetCameraFullscreen=true;
-    this.cameraPlayer?.setWidgetFullscreen(()=>this.exitWidgetCameraFullscreen());
-    void setNativeFullscreen(true).then(()=>{if(!this.widgetCameraFullscreen)void setNativeFullscreen(false).catch(()=>{});},()=>this.exitWidgetCameraFullscreen());
-  }
-  private exitWidgetCameraFullscreen():void{
-    if(!this.widgetCameraFullscreen)return;
-    this.widgetCameraFullscreen=false;
-    this.cameraPlayer?.setWidgetFullscreen();
-    void setNativeFullscreen(false).catch(()=>{});
-  }
-  private async openDesktopWidget(homeId:string,did:string,fullscreen=false,pluginId?:string,paused=false,sharedNotice=false):Promise<void>{
-    const session=this.session;
-    if(!session?.loggedIn||this.disposed||this.logoutBusy)return;
-    const peripheral=isPeripheralCardId(did);
-    if(peripheral!==!!pluginId||did.startsWith('@peripheral:')&&!peripheral)return;
-    if(peripheral)homeId=this.selectedHomeId??'';
-    const device=this.currentDevice(),context=this.context;
-    if(device&&monitorEligible(device)&&this.snapshot?.homeId===homeId&&sameContext(context,{homeId,generation:this.snapshot.generation,did})){
-      if(fullscreen)this.enterWidgetCameraFullscreen();
-      return;
-    }
-    const pending=this.widgetOpening;
-    if(pending?.session===session&&pending.homeId===homeId&&pending.did===did){
-      pending.fullscreen||=fullscreen;
-      return;
-    }
-    const request={homeId,did,fullscreen,session};
-    this.widgetOpening=request;
-    this.feedbackGuide?.interrupt();
-    const current=()=>this.widgetOpening===request&&this.session===session&&!this.disposed&&!this.logoutBusy;
-    try{
-      this.cancelStartupMonitor();this.closeDeviceMenu();this.clearPanel();this.settingsOpen=false;this.accountOpen=false;
-      if(peripheral&&pluginId){
-        if(this.monitorWall?.active)this.exitMonitor(false);
-        this.cameraGallery?.dispose();this.cameraGallery=undefined;
-        const enabled=()=>this.plugins.enabledPlugins.some(plugin=>plugin.manifest.id===pluginId);
-        if(!enabled()){this.render();return;}
-        this.openDevices(pluginId);
-        const room=this.roomId,tab=this.deviceRoomOpen;
-        const endpoint=()=>this.plugins.endpoints.find(item=>item.cardId===did&&item.pluginId===pluginId);
-        if(!endpoint())await this.plugins.scan();
-        if(!current()||!enabled()||this.settingsOpen||this.accountOpen||this.context||this.pluginDeviceId||
-           (this.selectedHomeId??'')!==homeId||this.roomId!==room||tab!==this.deviceRoomOpen||
-           this.monitorWall?.active||this.cameraGallery||this.arrangement)return;
-        const matched=endpoint();
-        if(matched&&this.peripheralPluginsInRoom().has(pluginId)){this.pluginDeviceId=matched.id;this.render();}
-        return;
-      }
-      if(this.snapshot?.homeId!==homeId){
-        if(!this.homes.some(h=>h.id===homeId))await this.loadHomes();
-        if(!current()||!this.homes.some(h=>h.id===homeId))return;
-        if(this.snapshot?.homeId!==homeId)await this.selectHome(homeId);
-      }
-      if(!current()||this.snapshot?.homeId!==homeId)return;
-      const selected=this.snapshot.devices.find(device=>device.did===did);
-      if(!selected||sharedNotice&&homeId!==SHARED_DEVICES_HOME_ID&&selected.roomId!==SHARED_DEVICES_ROOM_ID)return;
-      // From this point openPanel owns the route and rejects obsolete reads.
-      this.widgetOpening=undefined;
-      const opening=paused?this.openPanel(selected,undefined,true):this.openPanel(selected);
-      if(request.fullscreen&&monitorEligible(selected))this.enterWidgetCameraFullscreen();
-      await opening;
-    }finally{
-      if(this.widgetOpening===request)this.widgetOpening=undefined;
-      this.feedbackGuide?.refresh();
-    }
   }
   private disposed=false;
   private lifetime=new AbortController();
@@ -792,7 +700,6 @@ export class App {
   private accountMenuOpen = false;
   private feedback?:ReturnType<typeof import('./ui/device-feedback').openDeviceFeedback>;
   private feedbackGuide?:FeedbackGuideController;
-  private updateResultCleared=false;
   private application=new ApplicationSettingsController(()=>this.applicationChanged(),()=>{void this.showFeedback();});
   private async showFeedback():Promise<void>{
     const id=this.selectedHomeId,generation=this.snapshot?.generation,epoch=this.loginEpoch;
@@ -807,12 +714,11 @@ export class App {
     const common={
       version:this.application.data?.update.currentVersion,
       login:this.session?.loggedIn===true?this.loginEpoch:undefined,
-      updateCleared:this.updateResultCleared,
       foreground:!this.backgroundPaused()&&document.hasFocus(),
     };
     if(this.disposed||this.starting||this.logoutBusy||this.startupMonitorTicket!==null||
       this.monitorRunning||this.monitorWall?.active||this.detachedMonitorBusy||this.detachedMonitor||
-      this.cameraGallery||this.context||this.pluginDeviceId||this.widgetOpening||this.openingDevice||
+      this.cameraGallery||this.context||this.pluginDeviceId||this.openingDevice||
       this.accountOpen||this.deviceRoomOpen||this.deviceMenu||this.homeMenuOpen||hasOpenDropdown()||
       this.arrangement||this.drag.tracking||this.sceneDrag.tracking||this.scenePicker?.open||
       this.feedback||this.root.querySelector('.room-tabs[data-tab-gesture]')||
@@ -926,40 +832,28 @@ export class App {
     window.addEventListener('pagehide',()=>{
       this.disposed=true;this.feedbackGuide?.dispose();this.feedback?.close();this.plugins.setView();this.application.dispose();this.disposeCardPresentations();this.lifetime.abort();++this.loginEpoch;++this.homeEpoch;
       this.cancelHomeInventoryRead();
-      for(const timer of [this.loginTimer,this.homeRefreshTimer,this.panelRefreshTimer,this.stateTimer,this.idleHeartbeat,this.uiResourcesRefreshTimer])clearTimeout(timer);
+      for(const timer of [this.loginTimer,this.homeRefreshTimer,this.panelRefreshTimer,this.stateTimer,this.uiResourcesRefreshTimer])clearTimeout(timer);
       this.monitorWall?.close();this.clearPanel();this.resetLocalView();this.devicePreviewCache.clear();disposeHistoryCharts();
     },{once:true});
     if(isTauri()){
       const registered=await Promise.allSettled([
         listen<{fullscreen:boolean;visible:boolean;minimized:boolean}>('desktop-native-state',event=>{adoptFullscreen(event.payload.fullscreen);window.dispatchEvent(new CustomEvent('desktop-window-state',{detail:{minimized:event.payload.minimized||!event.payload.visible}}));}),
         listen<string>('desktop-action',event=>{void this.desktopAction(event.payload);}),
-        listen('desktop-widget-error',()=>showToast(document.body,'桌面卡片显示失败，请重试。',false)),
-        listen('desktop-widgets-changed',()=>{void this.refreshWidgetSupport();}),
-        listen<WidgetView>('desktop-widget-state',event=>this.acceptWidget(event.payload)),
-        listen<{homeId:string;did:string;fullscreen?:boolean;pluginId?:string|null}>('desktop-widget-open',event=>{void this.openDesktopWidget(event.payload.homeId,event.payload.did,event.payload.fullscreen,event.payload.pluginId??undefined);}),
         listen<CardControlResult>('home-card-presentation',event=>this.acceptCardPresentationResult(event.payload)),
         listen<import('./types').SwitchGroupResult>('switch-group-result',event=>this.acceptSwitchGroupResult(event.payload)),
         listen<UiSubmission>('ui-control-submitted',event=>this.acceptUiSubmission(event.payload)),
         listen<UiReadbackFailure>('ui-control-readback-failed',event=>this.acceptUiReadbackFailure(event.payload)),
-        listen<{homeId:string;did:string;intent:HomeCardIntent;revision:number;origin?:string}>('desktop-card-intent',event=>{const v=event.payload;if(v.homeId===this.snapshot?.homeId&&this.widgetRevisions.accept(v.homeId,v.did,v.revision)){this.acceptForeignCardIntent(v.did,v.intent,v.origin);this.widgetIntents.set(v.did,v.intent);this.homeCardChanged();}}),
-        listen<{homeId:string;did:string;revision:number;result:import('./types').HomeCardResult|null}>('desktop-card-result',event=>{const v=event.payload;if(v.homeId===this.snapshot?.homeId&&this.widgetRevisions.accept(v.homeId,v.did,v.revision)){this.widgetIntents.delete(v.did);this.acceptDesktopCard(v.did,v.result?.card,v.result?.status);this.homeCardChanged();}}),
         listen('application-settings-changed',()=>{void this.application.load();}),
         listen('desktop-session-expired',()=>{void this.verifySessionExpiry();}),
         listen('desktop-monitor-window-changed',()=>{void this.refreshDetachedMonitor();}),
         listen<MonitorOrderUpdate>('desktop-monitor-order-changed',({payload})=>this.monitorOrdering.receive(payload)),
         listenResourceState('main',state=>this.acceptResourceState(state)),
-        listen<import('./application-settings').AppUpdateStatus>('desktop-update-state',event=>{this.application.acceptUpdate(event.payload,this.settingsOpen);}),
       ]);
       const cleanup=()=>{for(const result of registered)if(result.status==='fulfilled')result.value();};
       if(this.disposed){cleanup();return;}
       this.lifetime.signal.addEventListener('abort',cleanup,{once:true});
-      void this.refreshWidgetSupport();
       void invoke<ResourceState>('desktop_resource_snapshot').then(state=>this.acceptResourceState(state)).catch(()=>{});
       void this.refreshDetachedMonitor();
-      void showAppUpdateResult().then(()=>{
-        this.updateResultCleared=true;
-        this.feedbackGuide?.refresh();
-      });
     }
     document.addEventListener('click',event=>{if(this.startupMonitorTicket&&this.session?.loggedIn&&(event.target as Element)?.closest('.home-topbar,.room-tabs,.settings-page,.device-card,.home-monitor-card'))this.cancelStartupMonitor();},{capture:true,signal:this.lifetime.signal});
     document.addEventListener('click',()=>{this.motionFromInteraction=true;queueMicrotask(()=>{this.motionFromInteraction=false;});},{capture:true,signal:this.lifetime.signal});
@@ -969,7 +863,7 @@ export class App {
     const applyDeferredUpdates=()=>{if(this.resourceInventoryPending||this.settingsRefreshPending||this.resourceRenderPending||this.peripheralChangesPending)queueMicrotask(()=>this.applyDeferredUpdates());};
     for(const event of ['focusout','pointerup','pointercancel','click','keyup'])
       this.root.addEventListener(event,applyDeferredUpdates,{signal:this.lifetime.signal});
-    document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(this.monitorSettingsReorder?.cancel()){event.preventDefault();event.stopImmediatePropagation();return;}if(this.monitorWall?.active){event.preventDefault();event.stopImmediatePropagation();if(this.monitorWall.cancelOrderGesture()||this.monitorWall.dismissPopup()||this.monitorWall.leaveTileFullscreen())return;if(!document.fullscreenElement&&nativeFullscreen())void setNativeFullscreen(false);else this.monitorWall.handleEscape();}else if(this.cameraPlayer?.stage.isConnected&&this.cameraPlayer.dismissPopup()){event.preventDefault();event.stopImmediatePropagation();}else if(this.widgetCameraFullscreen){event.preventDefault();event.stopImmediatePropagation();this.exitWidgetCameraFullscreen();}},{capture:true,signal:this.lifetime.signal});
+    document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(this.monitorSettingsReorder?.cancel()){event.preventDefault();event.stopImmediatePropagation();return;}if(this.monitorWall?.active){event.preventDefault();event.stopImmediatePropagation();if(this.monitorWall.cancelOrderGesture()||this.monitorWall.dismissPopup()||this.monitorWall.leaveTileFullscreen())return;if(!document.fullscreenElement&&nativeFullscreen())void setNativeFullscreen(false);else this.monitorWall.handleEscape();}else if(this.cameraPlayer?.stage.isConnected&&this.cameraPlayer.dismissPopup()){event.preventDefault();event.stopImmediatePropagation();}},{capture:true,signal:this.lifetime.signal});
     window.addEventListener('resize',()=>{this.closeDeviceMenu();this.cardPress.clear();this.drag.cancel();this.sceneDrag.cancel();for(const grid of this.root.querySelectorAll<HTMLElement>('.device-grid'))sizeDeviceGrid(grid);for(const host of this.root.querySelectorAll<HTMLElement>('.home-screen .scene-shortcuts'))sizeSceneShortcuts(host);},{signal:this.lifetime.signal});
     document.addEventListener('click',event=>{
       const target=event.target;if(!(target instanceof Element))return;
@@ -1027,9 +921,6 @@ export class App {
       this.session = sessionResult.session;
       this.region = this.session.region;
     } catch (error) { showToast(document.body,normalizeError(error).message,false); }
-    const bootSession=this.session;
-    const notice=windowsClient&&isTauri()?await notificationApi.take().catch(()=>null):null;
-    if(notice)this.cancelStartupMonitor();
     if(this.startupMonitorTicket===undefined)this.startupMonitorTicket=this.session?.loggedIn?ticket:null;
     this.starting = false;
     this.render();
@@ -1048,29 +939,6 @@ export class App {
         await this.loadHomes();
       }
     }
-    if(windowsClient&&this.noticePending){
-      this.noticePending=false;
-      const latest=await notificationApi.take().catch(()=>null);
-      if(bootSession===this.session)await this.openNotice(latest??notice);
-    }else if(notice&&bootSession===this.session)await this.openNotice(notice);
-  }
-
-  private async openNotice(action:import('./notifications').NoticeAction){
-    if(!action||this.disposed||this.logoutBusy)return;
-    this.cancelStartupMonitor();this.feedbackGuide?.interrupt();
-    this.widgetOpening=undefined;
-    if(this.monitorWall?.active)this.exitMonitor(false);
-    this.cameraGallery?.dispose();this.cameraGallery=undefined;
-    this.closeDeviceMenu();this.clearPanel();this.settingsOpen=false;this.accountOpen=false;
-    this.deviceRoomOpen=false;this.pluginDeviceId=undefined;
-    if('settings' in action&&this.session?.loggedIn){
-      this.settingsView=createSettingsViewState('notifications');this.settingsOpen=true;
-      this.render();await this.application.load();return;
-    }
-    this.render();
-    if(!this.session?.loggedIn)return;
-    const dest=noticeDestination(action,this.homes.map(h=>h.id),this.selectedHomeId);
-    if(dest&&'shared' in action)await this.openDesktopWidget(dest.homeId,dest.did,false,undefined,dest.paused,action.shared);
   }
 
   private async loadAccountProfile():Promise<void>{
@@ -1664,12 +1532,6 @@ export class App {
     if(action==='open'||action==='show')this.cancelStartupMonitor();
     const wasBackground=this.inBackground;this.inBackground=false;
     if(wasBackground)this.syncWindowPolling();
-    if(windowsClient&&action==='notification'){
-      if(this.starting){this.noticePending=true;return;}
-      const session=this.session,notice=await notificationApi.take().catch(()=>({home:true} as const));
-      if(session===this.session&&!this.starting)await this.openNotice(notice);
-      return;
-    }
     if(action==='settings'){this.cancelStartupMonitor();this.settingsView=createSettingsViewState();this.monitorSettingsReturn=undefined;this.settingsOpen=true;this.clearPanel();this.render();await this.application.load();return;}
     if(action==='monitor'){
       this.feedbackGuide?.interrupt();
@@ -1777,7 +1639,7 @@ export class App {
     const preserveSettings=!userChoice&&this.settingsOpen&&(!this.selectedHomeId||this.selectedHomeId===homeId);
     // Local devices can already be open while the first household is still being discovered.
     const preserveDeviceRoom=!userChoice&&!this.selectedHomeId&&this.deviceRoomOpen;
-    this.widgetIntents.clear();this.selectedHomeId = homeId; this.feedback?.close();clearFeedbackCamera();this.snapshot = undefined; this.homeBusy = true;
+    this.selectedHomeId = homeId; this.feedback?.close();clearFeedbackCamera();this.snapshot = undefined; this.homeBusy = true;
     this.resetLocalView(preserveSettings); this.homeContentLoading = true; this.homeScrollTop=0;
     this.deviceRoomOpen=preserveDeviceRoom;
     this.homeError = undefined; this.homeRetryAt=0; this.roomId = '*'; this.clearPanel(); this.render();
@@ -1897,22 +1759,9 @@ export class App {
   private acceptResourceState(state:ResourceState):void{if(!this.resourceRevisions.accept(state))return;this.resourcePaused=!state.visible;this.nativeMonitorBackground=state.monitorBackground;this.syncWindowPolling();}
   private backgroundPaused():boolean{return this.resourcePaused||this.monitorMinimized||document.hidden||this.inBackground;}
   private monitorBackground():boolean{return monitorInBackground(this.nativeMonitorBackground,this.monitorMinimized,this.inBackground);}
-  private idleReported:boolean|undefined;
-  private idleHeartbeat?:ReturnType<typeof setTimeout>;
-  private publishFrontendIdle():void{
-    if(this.disposed)return;
-    const monitorBackground=this.monitorBackground();
-    this.monitorWall?.setPaused(monitorBackground,this.resourcePaused||document.hidden);
-    if(!isTauri())return;
-    if(this.workPaused)this.cameraPlayer?.backgroundPause();
-    const background=this.monitorWall?.active?monitorBackground:this.backgroundPaused();
-    const idle=background&&![...(this.templateCards?.sessions.values()??[])].some(session=>session.pendingCount)&&!this.homeBusy&&!this.panelLoading&&!this.controlBusy&&!this.pendingDeviceSends&&!this.propertyOps.pendingCount&&!this.homeCardOps.pendingCount&&!this.preferences.pendingCount&&!this.scenes.pending&&!this.cameraPlayer?.blocksSuspension&&!this.cameraGallery?.blocksSuspension&&!this.monitorWall?.blocksSuspension&&!this._washerCommands?.pending&&!this._washerRuntimeCommands?.pending&&!this._fridgeCommands?.pending&&!this._airerCommands?.pending&&!this._dispenserCommands?.pending&&!this._dispenserSelfCheck?.pending&&!this._dispenserSterilization?.pending&&!this._fryer?.pending;
-    if(background||this.idleReported!==idle){this.idleReported=idle;void invoke('desktop_frontend_idle',{idle}).catch(()=>{if(this.idleReported===idle)this.idleReported=undefined;});}
-    clearTimeout(this.idleHeartbeat);this.idleHeartbeat=undefined;
-    if(background)this.idleHeartbeat=setTimeout(()=>this.publishFrontendIdle(),idle?2500:1000);
-  }
   private syncWindowPolling():void{
     const paused=this.backgroundPaused();
+    this.monitorWall?.setPaused(this.monitorBackground(),this.resourcePaused||document.hidden);
     if(paused)this.feedbackGuide?.interrupt();
     else this.feedbackGuide?.refresh();
     if(paused!==this.workPaused){
@@ -1936,7 +1785,6 @@ export class App {
         this.scheduleHomeRefresh(true);this.schedulePanelRefresh(true);
       }
     }
-    this.publishFrontendIdle();
   }
 
   private settingsEditing():boolean{
@@ -2395,7 +2243,6 @@ export class App {
       const error=this.preferencesError||this.preferences.error;
       return settingsRenderer.settingsPage({plugins:this.plugins,pluginDeviceRooms:this.pluginDeviceRoomSettings(),application:{card:(category,view)=>this.application.card(category,view,this.homes,this.selectedHomeId)},homeAvailable,changed:()=>this.render(),view:this.settingsView,homeName:this.currentHome()?.name??'',devices:this.snapshot?.devices??[],monitorCatalog:this.monitorCatalog,monitorOrder:this.settingsView.category==='monitor'?this.monitorSettingsSorting():undefined,preferences:this.preferences.view?{...this.preferences.view,monitor:{...this.preferences.view.monitor,enabled:this.monitorRunning||!!this.detachedMonitor,excludedDeviceIds:this.preferences.view.monitor?.excludedDeviceIds??[]}}:undefined,loading,pending:this.preferences.pendingCount>0,error,homeRetry:!this.snapshot&&!!this.homeError,
       hiddenRooms:this.settingsView.category==='hidden'?this.hiddenRooms(orderKey):undefined,restoreRoom:id=>this.setRoomHidden(orderKey,id,false),
-      notificationHomeId:this.snapshot?.homeId===this.selectedHomeId?this.selectedHomeId:undefined,
       monitorWindow:this.application.data?{separate:this.application.data.desktopOptions.monitorSeparateWindow,
         splitLenses:this.application.data.desktopOptions.monitorSplitLenses,opening:this.detachedMonitorBusy,saving:this.application.saving,
         change:value=>this.application.changeDesktopOption('monitorSeparateWindow',value),
@@ -2970,7 +2817,7 @@ export class App {
   private openDeviceMenu(did:string,x:number,y:number,peripheral=false):void{
     if(!this.drag.settleLanding()||!this.sceneDrag.settleLanding())return;
     if(peripheral){
-      if(this.arrangement||!isPeripheralCardId(did)||!this.widgetSupport.supported||!this.snapshot)return;
+      return;
     }else if(!this.preferences.view||!this.filteredDevices().some(d=>d.did===did))return;
     this.drag.cancel();this.closeWorkspaceMenus();
     this.deviceMenu={did,kind:peripheral?'peripheral':undefined,x:Math.max(8,Math.min(x,innerWidth-188)),y:Math.max(8,y)};
@@ -3040,7 +2887,7 @@ export class App {
       hide.setAttribute('role','menuitem');menu.append(hide);return menu;
     }
     if(current.kind==='scene'){menu.setAttribute('aria-label','自动化选项');const hide=button('隐藏','account-menu-item',()=>{const layout=removeSceneShortcuts(this.sceneShortcutLayout(),[current.did]);this.closeDeviceMenu();this.saveSceneShortcutLayout(layout);});hide.setAttribute('role','menuitem');menu.append(hide);return menu;}
-    if(current.kind==='peripheral'){this.appendDesktopPinAction(menu,current.did);return menu;}
+    if(current.kind==='peripheral')return menu;
     const roomId=this.roomId,selected=this.visibleCardSize(current.did);
     menu.append(cardSizeMenu(selected,size=>{
       this.closeDeviceMenu();if(this.roomId!==roomId||size===selected)return;
@@ -3050,17 +2897,7 @@ export class App {
     const homeHidden=this.preferences.view?.homeHiddenDeviceIds?.includes(current.did)??false;
     const home=button(homeHidden?'在全屋中显示':'仅在全屋隐藏','account-menu-item',()=>this.changePreferences({operation:'setHomeHidden',did:current.did,hidden:!homeHidden}));home.setAttribute('role','menuitem');
     const hide=button('隐藏设备','account-menu-item',()=>this.changePreferences({operation:'setHidden',did:current.did,hidden:true}));hide.setAttribute('role','menuitem');menu.append(home,hide);
-    this.appendDesktopPinAction(menu,current.did);
     return menu;
-  }
-  private appendDesktopPinAction(menu:HTMLElement,did:string){
-    if(this.widgetSupport.supported){
-      const pinned=this.widgetSupport.pins.find(p=>p.did===did&&(isPeripheralCardId(did)||p.homeId===this.snapshot?.homeId));
-      const pin=button(pinned?'取消固定到桌面':'固定到桌面','account-menu-item',()=>{
-        const snapshot=this.snapshot;this.closeDeviceMenu();if(!snapshot)return;
-        void (pinned?desktopWidgets.unpin(pinned.id):desktopWidgets.pin({homeId:snapshot.homeId,generation:snapshot.generation,did})).then(()=>this.refreshWidgetSupport()).catch(error=>{if(this.snapshot===snapshot)showToast(document.body,normalizeError(error).message,false);});
-      });pin.setAttribute('role','menuitem');pin.disabled=!pinned&&this.widgetSupport.enabledDisplays===0;menu.append(pin);
-    }
   }
   private filteredDevices(): Device[] {
     const preferences=this.preferences.view;
@@ -3141,7 +2978,6 @@ export class App {
   private displayedHomeCard(device:Device):HomeCardEntry|undefined{
     const card=this.cardIndex.find(this.homeCards?.cards,device.did);if(!card)return;
     if(card.group)return this.switchGroupSession(card)?.display;
-    const external=this.widgetIntents.get(device.did);if(external&&!this.homeCardOps.get(device.did)?.pending&&!this.propertyOps.get(this.operationKey(device.did,card.binding.siid,card.binding.piid))?.pending)return cardDisplay(card,device,external,true);
     if(card.kind==='power'){const key=this.operationKey(device.did,card.binding.siid,card.binding.piid),op=this.propertyOps.get(key);if(op){const state=this.propertyOps.display(key,card.selected,this.homeCardsPropertyReadVersion);return cardDisplay(card,device,state.value===true?'on':state.value===false?'off':undefined,!!state.phase);}}
     if(card.kind==='curtain'&&device.model==='xiaomi.curtain.acn009'){const op=this.propertyOps.get(this.operationKey(device.did,2,5));if(op?.pending)return {...card,selected:Number(op.target)>0,action:'pause'};}
     const state=this.homeCardOps.display(card.did,cardReportedIntent(card),this.homeCardsReadVersion);
@@ -3163,8 +2999,8 @@ export class App {
   }
 
   private homeCardChanged(affected?:ReadonlySet<string>):void{
-    // Card-only broadcasts cannot change settings or account UI. In particular,
-    // waking a widget must not replace an unsubmitted settings input.
+    // Card-only broadcasts cannot change settings or account UI or replace
+    // an unsubmitted settings input.
     if(this.settingsOpen||this.accountOpen||this.deviceRoomOpen)return;
     if(this.workPaused){this.resourceCardsPending=true;return;}
     if(this.homeContentLoading)return;
@@ -3261,7 +3097,6 @@ export class App {
 
   private clearPanel(): void {
     this.bedMotion=undefined;
-    this.exitWidgetCameraFullscreen();
     this.toiletSetting=undefined;
     this._bathHeater?.close();
     this._ceilingFan?.close();
@@ -3349,12 +3184,12 @@ export class App {
     this.washerConfig??=memory?.washerConfig;
   }
 
-  private async openPanel(device: Device,prepareHandoff?:()=>CameraCardHandoff|undefined,paused=false): Promise<void> {
+  private async openPanel(device: Device,prepareHandoff?:()=>CameraCardHandoff|undefined): Promise<void> {
     if (!this.snapshot) return;
     this.deviceRoomOpen=false;this.pluginDeviceId=undefined;
     this.clearPanel();
     this.prepareOpeningCameraHandoff=prepareHandoff;
-    this.noticePaused=paused;this.cameraOpenGesture=!paused&&cameraPageEligible(device);
+    this.cameraOpenGesture=cameraPageEligible(device);
     const context = { homeId: this.snapshot.homeId, generation: this.snapshot.generation, did: device.did };
     const epoch = this.panelEpoch;
     const readVersion=this.propertyOps.version;
@@ -3791,10 +3626,9 @@ export class App {
     if(washer&&this.context&&isCloudDoorbell(washer.model)&&this.doorbell.view==='events')return this.withUiResourceMetadata(doorbellPage({device:washer,state:this.doorbell,battery:doorbellBattery(this.panel),back:()=>this.closePanel(),live:()=>{this.doorbell.view='live';this.render(true);}}));
     if(washer&&this.context&&cameraPageEligible(washer)){
       if(!this.cameraPlayer)return this.loadMediaDrawer('camera',washer);
-      this.cameraPlayer.setWidgetFullscreen(this.widgetCameraFullscreen?()=>this.exitWidgetCameraFullscreen():undefined);
       return this.withUiResourceMetadata(this.cameraPlayer.update({...this.context},washer,{
         openMini:monitorEligible(washer)?(context,sessionId,quality,listening,lensId)=>invoke<void>('open_camera_mini',{homeId:context.homeId,generation:context.generation,did:context.did,sessionId,quality,listening,lensId}):undefined,
-        pauseOnOpen:this.noticePaused,takeGesture:()=>{const gesture=this.cameraOpenGesture;this.cameraOpenGesture=false;return gesture;},panel:this.panel,loading:!this.cameraHandoff&&this.panelLoading&&!presentationReady(washer,this.panel),handoff:this.cameraHandoff,cached:this.panelIsCached,busy:this.controlBusy,error:this.panelNotice?.tone==='error'?this.panelNotice.title:this.panelError?.message}));
+        takeGesture:()=>{const gesture=this.cameraOpenGesture;this.cameraOpenGesture=false;return gesture;},panel:this.panel,loading:!this.cameraHandoff&&this.panelLoading&&!presentationReady(washer,this.panel),handoff:this.cameraHandoff,cached:this.panelIsCached,busy:this.controlBusy,error:this.panelNotice?.tone==='error'?this.panelNotice.title:this.panelError?.message}));
     }
     const pinnedLayout=this.presentationRoute.choose(washer,this.panel);
     if(this.presentationRoute.changed){

@@ -1,9 +1,4 @@
-export type PlayerMode='system'|'opening'|'software'|'keyframe'|'failed';
-export type WorkerProgress='started'|'input'|'frame';
-
-export function forceCameraSoftware():boolean{
- return (globalThis as typeof globalThis & {__MIJIA_CAMERA_FORCE_SOFTWARE__?:boolean}).__MIJIA_CAMERA_FORCE_SOFTWARE__===true;
-}
+export type PlayerMode='system'|'failed';
 
 interface PlayResult {
  started_in:PlayerMode;
@@ -22,17 +17,10 @@ export class PlaybackTrace{
  private last?:PlayResult;
  private stale?:PlayResult;
  private ignored=0;
- private started=false;
- private input=false;
- private output=false;
  private presented=false;
- private forced=false;
 
  enter(mode:PlayerMode,generation:number):void{
-  if(this.generation!==generation){
-   this.started=this.input=this.output=this.presented=false;
-   this.forced=forceCameraSoftware();
-  }
+  if(this.generation!==generation)this.presented=false;
   if(this.mode!==mode||this.generation!==generation)this.changed?.();
   this.mode=mode;this.generation=generation;
  }
@@ -43,19 +31,13 @@ export class PlaybackTrace{
   else this.last=result;
   this.changed?.();
  }
- worker(progress:WorkerProgress):void{
-  if(!this.started||progress==='input'&&!this.input||progress==='frame'&&!this.output)this.changed?.();
-  if(progress==='started')this.started=true;
-  if(progress==='input'||progress==='frame')this.started=this.input=true;
-  if(progress==='frame')this.output=true;
- }
  rendered():void{if(!this.presented)this.changed?.();this.presented=true;}
  snapshot(){
   if(!this.generation)return;
   return {
-   mode:this.mode,generation:this.generation,forced_software:this.forced,
+   mode:this.mode,generation:this.generation,
    last_play:this.last,ignored_callbacks:this.ignored,last_ignored_play:this.stale,
-   ffmpeg_started:this.started,ffmpeg_input:this.input,ffmpeg_frame:this.output,frame_presented:this.presented,
+   frame_presented:this.presented,
   };
  }
 }

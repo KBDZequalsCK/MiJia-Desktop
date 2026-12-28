@@ -574,26 +574,6 @@ impl AppState {
             ui_resources: Arc::new(crate::ui_resources::UiResourceRepository::new()),
         })
     }
-    #[cfg(all(windows, feature = "desktop"))]
-    pub(crate) async fn notification_home<T>(
-        &self, home_id: &str, epoch: u64, inspect: impl FnOnce(&[Device]) -> T,
-    ) -> Result<(String, T)> {
-        let inner = self.inner.lock().await;
-        inner.check(home_id, inner.generation)?;
-        if inner.auth_version != epoch {
-            return Err(AppError::stale());
-        }
-        let home = inner.homes.iter().find(|h| h.id == home_id).ok_or_else(AppError::stale)?;
-        Ok((home.owner_id.clone(), inspect(&inner.devices)))
-    }
-    #[cfg(all(windows, feature = "desktop"))]
-    pub(crate) async fn notification_session(&self, epoch: u64) -> Result<impl Send + '_> {
-        let guard = self.inner.lock().await;
-        if !guard.authenticated() || guard.auth_version != epoch {
-            return Err(AppError::stale());
-        }
-        Ok(guard)
-    }
     // A widget or monitor fork owns a household snapshot. Only the primary
     // session can replace or invalidate the account's credentials.
     fn session_state(&self) -> &Mutex<Inner> {
@@ -704,11 +684,9 @@ impl AppState {
                 let view = credentials.view();
                 let cloud = Cloud::new(credentials)?;
                 let same_account=inner.cloud.as_ref().is_some_and(|old|old.credentials.user_id==cloud.credentials.user_id&&old.credentials.region==cloud.credentials.region);
-                // A failed keyring write must leave the old account and its workers intact.
+                // A failed secret-store write must leave the old account and its workers intact.
                 auth::save(&cloud.credentials)?;
                 if !same_account{let _=self.assistant.logout().await;}
-                #[cfg(all(windows,feature="desktop",not(test)))]
-                if !same_account { crate::notifications::revoked().await; }
                 #[cfg(feature = "desktop")]
                 let ended_epoch = inner.auth_version;
                 self.stop_camera_sessions();
@@ -730,20 +708,6 @@ impl AppState {
                 drop(inner);
                 #[cfg(feature = "desktop")]
                 self.end_detached_monitor(ended_epoch);
-                #[cfg(all(windows,feature="desktop",not(test)))]
-                {
-                    let session = self.inner.clone();
-                    tokio::spawn(async move {
-                        let guard = session.lock().await;
-                        if guard.authenticated() && guard.auth_version == epoch {
-                            let scope = crate::mcp_core::fingerprint(&(&cloud.credentials.user_id, &cloud.credentials.region));
-                            if same_account {
-                                crate::notifications::network_changed();
-                            }
-                            crate::notifications::resume(&scope, true, guard).await;
-                        }
-                    });
-                }
                 Ok(PollView {
                     status: "success".into(),
                     session: Some(view),
@@ -755,8 +719,6 @@ impl AppState {
         let mut inner = self.session_state().lock().await;
         #[cfg(feature = "desktop")]
         let ended_epoch = inner.auth_version;
-        #[cfg(all(windows,feature="desktop",not(test)))]
-        crate::notifications::revoked().await;
         let assistant_result=self.assistant.logout().await;
         self.stop_camera_sessions();
         inner.auth_version = inner
@@ -777,7 +739,7 @@ impl AppState {
         self.dispenser_selfcheck_completed.lock().await.clear();
         result.and(assistant_result)
     }
-    async fn cloud(&self) -> Result<Arc<Cloud>> {
+    pub(crate) async fn cloud(&self) -> Result<Arc<Cloud>> {
         let inner = self.inner.lock().await;
         if !inner.authenticated() {
             return Err(AppError::auth());
@@ -820,8 +782,6 @@ impl AppState {
             inner.epoch += 1;
             inner.clear_home();
             inner.homes.clear();
-            #[cfg(all(windows,feature="desktop",not(test)))]
-            crate::notifications::revoked().await;
             if let Err(error) = auth::delete() {
                 inner.boot_error = Some(error);
             }

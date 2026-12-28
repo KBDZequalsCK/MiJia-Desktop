@@ -2,13 +2,13 @@
 
 ## 清单与边界
 
-API v2 插件的 ZIP 根目录包含 `manifest.json` 与 `adapter.wasm`。压缩包最多 5 MiB，解压后的清单和适配器各自最多 1 MiB。设备绑定数最多 192。清单使用 `pluginApi: 2`，版本和宿主兼容范围使用 SemVer。设备、控件及插件 ID 使用小写字母、数字、点或短横线，最多 64 个字符，首字符为字母或数字。升级时保持 ID 稳定。Windows 设备匹配支持 USB-IF 已分配的外设用途页和厂商自定义页。非厂商页属于受限集合。
+API v2 插件的 ZIP 根目录包含 `manifest.json` 与 `adapter.wasm`。压缩包最多 5 MiB，解压后的清单和适配器各自最多 1 MiB。设备绑定数最多 192。清单使用 `pluginApi: 2`，版本和宿主兼容范围使用 SemVer。设备、控件及插件 ID 使用小写字母、数字、点或短横线，最多 64 个字符，首字符为字母或数字。升级时保持 ID 稳定。设备匹配支持 USB-IF 已分配的外设用途页和厂商自定义页。非厂商页属于受限集合。
 
-设备选择由宿主按 VID、PID、Usage Page 和 Usage 精确匹配。报文长度包括开头 ID 字节。发送项可声明 ID 之后的固定前缀，建议把权限缩到实际使用的命令。宿主验证方向、ID、长度、前缀和所属操作。Windows 还检查该方向的报告 ID 是否出现在匹配集合的 HID 描述符中。授权限定所选 HID 集合和已声明报文。
+设备选择由宿主按 VID、PID、Usage Page 和 Usage 精确匹配。报文长度包括开头 ID 字节。发送项可声明 ID 之后的固定前缀，建议把权限缩到实际使用的命令。宿主验证方向、ID、长度、前缀和所属操作。宿主还检查该方向的报告 ID 是否出现在匹配集合的 HID 描述符中。授权限定所选 HID 集合和已声明报文。
 
 正式版 0.1.4 起支持 API v2。根据插件使用的功能和实际通过校验的客户端，填写 `host` 版本范围。
 
-- `interfaces[].productName` 可声明精确 Windows HID 产品名，按 ASCII 不区分大小写。共用 VID/PID 的设备可通过产品名称或身份查询区分。
+- `interfaces[].productName` 可声明精确 HID 产品名，按 ASCII 不区分大小写。共用 VID/PID 的设备可通过产品名称或身份查询区分。
 - 标准键鼠输入集合被拦截，包括 `0001:0002`、`0001:0006`、`0001:0007` 以及键盘用途页 `0007`。非标准键鼠集合可以使用 `usage: 0`。普通报告可以省略 `prefix`，设备识别探测中的发送报告仍需非空前缀。输入、输出和特征报告按设备实际描述符核对。 [USB-IF HID Usage Tables](https://www.usb.org/sites/default/files/hut1_7.pdf)
 - `deviceType` 支持 `mouse`、`keyboard`、`controller`、`audio`、`keypad`、`ups` 和 `other`。`connection` 支持 `usb`、`receiver` 和 `bluetooth`。宿主对 `bluetoothNames` 声明且已验证的配对设备提供连接状态和可读取的电量。
 
@@ -29,7 +29,7 @@ Rust 适配器用 `Transcript::gatt(channel, data, after_write)` 请求已声明
 
 使用 `wasm32-unknown-unknown`。插件模块导出线性内存 `memory`、`plugin_buffer_v1() -> i32` 和 `plugin_step_v1(inputLength: i32) -> i32`。第一个函数提供 32768 字节缓冲区偏移。宿主写入 UTF-8 JSON，第二个函数用响应重写同一缓冲区，并返回字节数。模板 SDK 已实现这个边界。运行时无导入能力或自动启动函数。每次宿主操作有独立实例，使用 8 MiB 内存限制、每步 100 万指令燃料、最多 64 个报文交换和 8 秒事务期限。协议依赖应设计成有界过程。
 
-输入是 `{modelId, controlId, operation, value, replies, sequenceSeed}`。操作为 `read` 或 `write`，读取的 `value` 是 `null`。支持该字段的 Windows 宿主还会传入可选的 `hidProductId`。它来自已核对的 HID 集合，可用于区分同一鼠标连接的不同接收器。`replies` 包含此前每一步的响应，发送完成以空数组记账，读取结果包含 ID 字节。
+输入是 `{modelId, controlId, operation, value, replies, sequenceSeed}`。操作为 `read` 或 `write`，读取的 `value` 是 `null`。支持该字段的宿主还会传入可选的 `hidProductId`。它来自已核对的 HID 集合，可用于区分同一鼠标连接的不同接收器。`replies` 包含此前每一步的响应，发送完成以空数组记账，读取结果包含 ID 字节。
 
 - `{"type":"exchange","direction":"output","id":7,"length":3,"data":[7,1,2]}` 请求发送。方向也可用 `setFeature`。声明必须涵盖这个方向和操作。
 - `{"type":"exchange","direction":"input","id":7,"length":3,"data":[]}` 请求读取。方向也可用 `getFeature`。
@@ -49,7 +49,7 @@ Rust 适配器用 `Transcript::gatt(channel, data, after_write)` 请求已声明
 
 ## 主机指标和后台周期
 
-Windows 宿主通过 `hostTelemetry` 提供可选主机指标。只读控件用 `metric` 绑定数值，`tick.metrics` 请求相同名称。快照随指标分别标注 `source`，缺少可确认的传感器时省略该样本。API v2 的 32 KB 缓冲区和请求结构沿用现有契约。`hostInfo` 直接产生宿主格式化的只读文本，可作为普通 `reads` 值传入 `tick`。[完整字段](extensions-v2.md#主机遥测)
+宿主通过 `hostTelemetry` 提供可选主机指标。只读控件用 `metric` 绑定数值，`tick.metrics` 请求相同名称。快照随指标分别标注 `source`，缺少可确认的传感器时省略该样本。API v2 的 32 KB 缓冲区和请求结构沿用现有契约。`hostInfo` 直接产生宿主格式化的只读文本，可作为普通 `reads` 值传入 `tick`。[完整字段](extensions-v2.md#主机遥测)
 
 用户打开自动调节后，宿主按 `intervalMs` 调用适配器可选导出 `plugin_tick_v2(length) -> length`。请求包含 `modelId`、`readings` 与 `telemetry`。传感器样本包括数值、单位、来源和采样时间。宿主持续采集活动任务声明的指标，并传入当前可用的新鲜样本。首轮可能只包含部分指标或没有指标，适配器可根据已有样本选择安全回退或返回 `null`。
 

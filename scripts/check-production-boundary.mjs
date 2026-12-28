@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const markers = [
@@ -19,6 +19,7 @@ function assertClean(file) {
 }
 
 for (const file of source) {
+  if (!existsSync(file)) continue;
   assert.ok(!developerPath.test(file), `Development feature in production: ${file}`);
   if (/^(?:src\/|src-tauri\/src\/|plugins\/contract\/src\/).*\.(?:rs|ts|css)$/.test(file) && !file.endsWith('.test.ts')) assertClean(file);
 }
@@ -36,7 +37,6 @@ function checkBundle(directory) {
 const args = process.argv.slice(2);
 if (args.includes('--dist')) {
   assert.ok(lstatSync(join('dist', 'index.html')).isFile(), 'Missing production frontend');
-  assert.ok(lstatSync(join('dist', 'widget.html')).isFile(), 'Missing production desktop cards');
   assert.ok(lstatSync(join('dist','camera-mini.html')).isFile(), 'Missing camera mini window');
   if (source.includes('monitor.html')) {
     assert.ok(lstatSync(join('dist', 'monitor.html')).isFile(), 'Missing production monitor window');

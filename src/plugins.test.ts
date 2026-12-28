@@ -174,7 +174,7 @@ describe('peripheral display and ordered submission',()=>{
   const view=new PeripheralControls(gpu,'gpu',async<T>(action:{type:string;[key:string]:unknown})=>{
    calls.push(action.type);
    if(action.type==='read')return {value:watts,options:null} as T;
-   if(action.type==='authorizeSystem'&&refuse)throw {kind:'hardwarePermission',message:'已取消 Windows 硬件控制授权。'};
+   if(action.type==='authorizeSystem'&&refuse)throw {kind:'hardwarePermission',message:'已取消硬件控制授权。'};
    if(action.type==='write')watts=Number(action.value);
    return null as T;
   },()=>{});

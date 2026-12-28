@@ -43,13 +43,6 @@ for (const name of names) {
     if (!fs.existsSync(path.resolve(path.dirname(name), decodeURIComponent(link)))) fail(name, `missing documentation link ${link}`);
   }
 }
-const telemetrySources = 'licenses/sources/hardware-telemetry';
-for (const row of JSON.parse(fs.readFileSync(path.join(telemetrySources, 'sources.json'), 'utf8'))) {
-  const archive = path.join(telemetrySources, row.file);
-  if (path.basename(row.file) !== row.file || !fs.existsSync(archive) ||
-      createHash('sha256').update(fs.readFileSync(archive)).digest('hex') !== row.sha256 ||
-      !fs.existsSync(archive + '.LICENSE.txt')) fail(archive, 'missing or inconsistent telemetry source archive or license');
-}
 const assetRoot = 'src/assets/mijia';
 const manifest = JSON.parse(fs.readFileSync(`${assetRoot}/library-manifest.json`, 'utf8'));
 const rows = new Map(manifest.images.map(row => [row.file, row]));

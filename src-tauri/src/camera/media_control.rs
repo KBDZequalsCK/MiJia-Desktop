@@ -1401,7 +1401,6 @@ impl Control {
         self.last_audio_seen = Some(Instant::now());
         if self.listen {
             use base64::Engine;
-            #[cfg(target_os = "macos")]
             let (payload, codec, rate) = if format.name() == "opus" {
                 let Some(pcm) = self.decode_opus(payload) else {
                     return Ok(());
@@ -1410,8 +1409,6 @@ impl Control {
             } else {
                 (payload.to_vec(), format.name(), format.rate)
             };
-            #[cfg(not(target_os = "macos"))]
-            let (payload, codec, rate) = (payload, format.name(), format.rate);
             let sent = tx.try_send(Event {
                 media_generation: self.stream_revision,
                 stream_revision: self.stream_revision,
@@ -1856,10 +1853,7 @@ mod tests {
         assert!(sound_result.try_recv().is_err());
         control.media(1032, 120, 0, packet, &events).unwrap();
         assert_eq!(sound_result.try_recv().unwrap().unwrap().state, "listening");
-        #[cfg(target_os = "macos")]
         assert_eq!(read.try_recv().unwrap().codec, Some("pcm"));
-        #[cfg(not(target_os = "macos"))]
-        assert_eq!(read.try_recv().unwrap().codec, Some("opus"));
         assert!(quality_result.try_recv().is_err());
         control.command_reply(&encoded(0x10a, "{\"code\":0}", &key).unwrap(), &key).unwrap();
         assert_eq!(quality_result.try_recv().unwrap().unwrap().state, "confirmed");

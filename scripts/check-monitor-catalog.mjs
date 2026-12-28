@@ -21,7 +21,7 @@ const secondaryPath=process.env.MIJIA_OFFLINE_CAMERA_SECONDARY_TS;
 const secondaryPackets=secondaryPath?cameraPackets(await fs.readFile(secondaryPath),10):packets.map(packet=>({...packet,lensId:10}));
 
 function monitorFixture(label) {
- const main=label==='main',widget=label.startsWith('widget-'),scope='monitor-fixture-account';
+ const main=label==='main',scope='monitor-fixture-account';
  const search=new URLSearchParams(location.search);
  const orderTest=search.has('order-test'),orderKey='mijia-monitor-order-browser-fixture';
  const orderChannel=orderTest?new BroadcastChannel(orderKey):undefined;
@@ -31,7 +31,7 @@ function monitorFixture(label) {
  const bootKey='fixture-monitor-boot:'+ (search.get('process')??'default');
  let startupTicket=null;
  const homes=['a','b','empty'].map(id=>({id,name:'测试家庭 '+id,rooms:[],ownerId:'mock',shared:false}));
- const device=homeId=>({did:'camera-'+homeId,name:'测试摄像机 '+homeId,online:true,model:widget||homeId==='b'||!main&&!orderTest||search.has('split-fixture')?'chuangmi.camera.068ac1':'xiaomi.camera.069a03',roomId:'',roomName:'',
+ const device=homeId=>({did:'camera-'+homeId,name:'测试摄像机 '+homeId,online:true,model:homeId==='b'||!main&&!orderTest||search.has('split-fixture')?'chuangmi.camera.068ac1':'xiaomi.camera.069a03',roomId:'',roomName:'',
   productIcon:orderTest?'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=':undefined});
  const airer={did:'airer-a',name:'晾衣机',online:true,model:'fixture.airer.test',roomId:'',roomName:''};
  const devices=homeId=>homeId==='empty'?[]:homeId==='a'?[device(homeId),airer]:[device(homeId)];
@@ -122,22 +122,6 @@ function monitorFixture(label) {
     return args.operation.enabled?{state:'recording'}:{state:'recorded',file:{id:'test-recording',kind:'recording',fileName:'offline.mp4'}};
    }
    if(['stop_monitor','stop_monitor_all','monitor_window'].includes(command))return;
-   if(widget){
-    switch(command){
-     case 'desktop_widget_snapshot':return {revision:1,reset:true,removed:[],viewport:{monitor:'fixture-display',width:800,height:600,scale:1},
-      cards:[{x:32,y:24,width:370,height:185,z:1,interactive:true,view:{id:'camera-pin',homeId:'a',revision:1,device:device('a'),geometry:{size:'large',x:32,y:24,width:185,monitor:'fixture-display'}}}]};
-     case 'desktop_widget_viewport':return {width:args.cssWidth};
-     case 'desktop_widget_regions':return;
-     case 'desktop_widget_open':return fixture.widgetOpening;
-     case 'camera_card_preview_close':return fixture.previewClosing;
-     case 'camera_card_preview_open':{
-      if(args.widgetId!=='camera-pin'||args.target||args.allLenses)throw Error('Desktop preview must use the main lens of the pinned camera');
-      if(fixture.previewReleased)throw {kind:'cameraPreviewReleased',message:'实时预览已结束。',retryable:false};
-      return {context:{homeId:'a',generation:12,did:device('a').did},model:device('a').model,lensIds:[0],listen:true,qualities,quality:'sd'};
-     }
-     case 'camera_card_preview_read':return fixture.previewPackets?.splice(0,1)??[];
-    }
-   }
    if(main){
     switch(command){
      case 'desktop_bootstrap':{
@@ -197,6 +181,11 @@ function monitorFixture(label) {
      case 'camera_gallery_close':gallery.delete(args.galleryId);return;
      case 'camera_gallery_lens':return 0;
      case 'camera_card_preview_open':{
+      if(!args.target?.galleryId){
+       if(args.target?.did!==device('a').did)throw Error('Preview must use the selected main camera');
+       if(fixture.previewReleased)throw {kind:'cameraPreviewReleased',message:'实时预览已结束。',retryable:false};
+       return {context:{homeId:'a',generation:12,did:device('a').did},model:device('a').model,lensIds:[0],listen:true,qualities,quality:'sd'};
+      }
       const member=gallery.get(args.target.galleryId);
       if(args.target.galleryId&&!member||args.target.homeId!==(member?.homeId??home)||args.target.generation!==(member?.generation??generation)||args.target.did!==device(args.target.homeId).did)throw Error('Wrong preview scope');
       const quality=savedQualities.get(args.target.did)??'sd';
@@ -245,8 +234,7 @@ function monitorFixture(label) {
       {did:airer.did,kind:'power',selected:false,enabled:true,reason:null,visible:true,highlight:false,binding:{siid:2,piid:1},action:'on',cardType:1},
      ]:[]};
      case 'account_profile':return {displayName:'测试账号'};
-     case 'desktop_widget_support':return {supported:false,enabledDisplays:0,pins:[]};
-     case 'desktop_frontend_idle':case 'app_update_result':case 'device_artwork':return null;
+     case 'device_artwork':return null;
     }
    }else{
     switch(command){
@@ -283,7 +271,7 @@ async function checkWindows(checks){
   {viewport:[720,980,1.5],size:[588,784],radius:'24px'},
   {viewport:[719,720,1.5],size:[432,576],radius:'24px'},
   {viewport:[600,980,1.5],size:[552,736],radius:'24px'},
-  {viewport:[599,720,1.5],size:[599,680],radius:'0px'},
+  {viewport:[599,720,1.5],size:[599,688],radius:'0px'},
  ];
  const setViewport=(peer,width,height,deviceScaleFactor=1.5)=>peer.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false});
  const detailLayout=(peer,selector)=>peer.evaluate(`(async()=>{
@@ -710,7 +698,7 @@ async function checkWindows(checks){
   await child.call('Page.navigate',{url:address+'/monitor.html'});
   await until(child,'document.querySelector(".monitor-tile")?.dataset.did==="camera-a"&&monitorFixture.calls.some(c=>c.command==="read_monitor_all")');
   await check('a separate entry loads the same camera wall without booting the main application',child,
-   'document.querySelector(".desktop-title-drag").textContent==="米家监控"&&monitorFixture.calls.some(c=>c.command==="create_monitor_all"&&c.args.dids.join()==="camera-a")&&!monitorFixture.calls.some(c=>["monitor_window","session","list_homes","select_home","application_settings"].includes(c.command))');
+   'document.querySelector(".desktop-title-drag").textContent===""&&!document.querySelector(".desktop-window-button")&&monitorFixture.calls.some(c=>c.command==="create_monitor_all"&&c.args.dids.join()==="camera-a")&&!monitorFixture.calls.some(c=>["monitor_window","session","list_homes","select_home","application_settings"].includes(c.command))');
   await child.call('Page.bringToFront');
   await moveOverMonitorTitle(child,100);
   await check('the detached wall fills a 16:9 area below the visible title bar',child,
@@ -1124,172 +1112,13 @@ async function checkWindows(checks){
    &&!actions.some(call=>call.command==='open_detached_monitor')&&!document.querySelector('.monitor-lens-split');
  })()`);
 
- const widgetTab=(await client.call('Target.createTarget',{url:'about:blank'})).targetId;
- const widget=await connect((await pages(Number(process.env.FEEDBACK_CDP??9444))).find(page=>page.id===widgetTab));
- try{
-  await widget.call('Page.enable');
-  await widget.call('Page.bringToFront');
-  await prepare(widget,'widget-fixture');
-  await widget.call('Page.navigate',{url:address+'/widget.html'});
-  await until(widget,'!!document.querySelector(".camera-card-play:enabled")');
-  await check('the widget uses the shared camera card and maps its interactive regions',widget,
-   '!!document.querySelector(".widget-placement .camera-card-preview[data-preview-state=idle]")&&monitorFixture.calls.some(c=>c.command==="desktop_widget_regions"&&c.args.regions.some(r=>r.kind==="control"))');
-  const clippedCorners=`(() => {
-   const card=document.querySelector('.widget-placement .device-card'),preview=card.querySelector('.camera-card-preview');
-   const {left,top,right,bottom,width,height}=preview.getBoundingClientRect();
-   const hit=(x,y)=>preview.contains(document.elementFromPoint(x,y));
-   const frameStyle=getComputedStyle(preview),cardStyle=getComputedStyle(card);
-   return frameStyle.clipPath==='inset(0px round '+cardStyle.borderTopLeftRadius+')'
-    && frameStyle.borderTopLeftRadius==='0px' && cardStyle.backgroundColor==='rgba(0, 0, 0, 0)'
-    && [[left+1,top+1],[right-1,top+1],[left+1,bottom-1],[right-1,bottom-1]].every(([x,y])=>!hit(x,y))
-    && hit(left+width/2,top+height/2);
-  })()`;
-  await check('the desktop camera preview uses the card radius to clip all four corners',widget,clippedCorners);
-  await widget.evaluate(`(() => {
-   monitorFixture.emit('desktop-widget-hover',{widgetId:'camera-pin',controlId:null});
-   const preview=document.querySelector('.camera-card-preview');
-   for(let i=0;i<10;i++)preview.dispatchEvent(new PointerEvent('pointerleave'));
-  })()`);
-  await check('desktop camera tools follow the native card hover rather than synthetic pointer exits',widget,
-   'document.querySelector(".camera-card-preview").hasAttribute("data-hover")');
-  await widget.evaluate('monitorFixture.emit("desktop-widget-hover",{widgetId:null,controlId:null})');
-  await check('the desktop camera hover clears after the native leave',widget,
-   '!document.querySelector(".camera-card-preview").hasAttribute("data-hover")');
-  await widget.evaluate('document.querySelector(".camera-card-play").click()');
-  await until(widget,'monitorFixture.calls.some(c=>c.command==="camera_card_preview_read")');
-  await check('a desktop preview is scoped to the pinned camera',widget,
-   'monitorFixture.calls.some(c=>c.command==="camera_card_preview_open"&&c.args.widgetId==="camera-pin")&&!monitorFixture.calls.some(c=>c.command==="desktop_widget_open")');
-  if(packets.length){
-   await widget.evaluate('monitorFixture.previewPackets='+JSON.stringify([...packets,...secondaryPackets]));
-   await until(widget,'!!document.querySelector(".camera-card-preview[data-preview-state=playing] .camera-card-frame")',70);
-   await check('the pinned dual-lens camera shows only the pan-and-tilt camera in its large card',widget,
-    `!!document.querySelector('.camera-card-preview [data-lens-id="0"] video')&&document.querySelectorAll('.camera-card-preview video').length===1&&!document.querySelector('.camera-card-inset')`);
-   await check('decoded desktop video respects the rounded card clip',widget,clippedCorners);
-   await check('desktop playback paints the video edge over transparent surfaces',widget,`(() => {
-    const preview=document.querySelector('.camera-card-preview[data-preview-state=playing]');
-    return [preview,preview.querySelector('.camera-secondary-viewport'),preview.querySelector('video')]
-     .every(layer=>getComputedStyle(layer).backgroundColor==='rgba(0, 0, 0, 0)');
-   })()`);
-   await check('the decoded canvas paints true transparent corners and hides the raw video surface',widget,`(() => {
-    const canvas=document.querySelector('.camera-card-frame'),{width,height}=canvas;
-    const context=canvas.getContext('2d');
-    const alpha=(x,y)=>context.getImageData(x,y,1,1).data[3];
-    return alpha(0,0)===0&&alpha(width-1,0)===0&&alpha(0,height-1)===0&&alpha(width-1,height-1)===0
-     &&alpha(Math.floor(width/2),Math.floor(height/2))===255
-     &&getComputedStyle(document.querySelector('.camera-card-source')).opacity==='0';
-   })()`);
-   await check('the desktop camera overlay uses the same immediate fades',widget,
-    cameraOverlayFades("monitorFixture.emit('desktop-widget-hover',{widgetId:hovered?'camera-pin':null,controlId:null})"));
-   await check('the desktop overlay stays visible with a stationary pointer across native frames',widget,`(async()=>{
-    const frame=await window.__TAURI_INTERNALS__.invoke('desktop_widget_snapshot');
-    const camera=document.querySelector('.camera-card-preview');
-    const tools=camera.querySelector('.camera-card-tools');
-    monitorFixture.emit('desktop-widget-hover',{widgetId:'camera-pin',controlId:null});
-    await Promise.all(tools.getAnimations().map(animation=>animation.finished));
-    for(let revision=2;revision<=6;revision++){
-     monitorFixture.emit('desktop-widget-host-state',{...frame,revision});
-     camera.dispatchEvent(new PointerEvent('pointerleave'));
-     await new Promise(resolve=>setTimeout(resolve,220));
-     if(document.querySelector('.camera-card-preview')!==camera||!camera.hasAttribute('data-hover')
-         ||camera.dataset.previewState!=='playing'||getComputedStyle(tools).opacity!=='1')return false;
-    }
-    return getComputedStyle(tools.querySelector('button')).pointerEvents==='auto';
-   })()`);
-   await check('desktop camera tool circles shrink while their glyphs keep the same size',widget,`(()=>{
-    const tools=document.querySelector('.camera-card-tools');
-    const measure=()=>[...tools.querySelectorAll(':scope > button')].map(button=>{
-     const box=button.getBoundingClientRect(),glyph=button.querySelector('.icon').getBoundingClientRect();
-     return {width:box.width,height:box.height,glyph:Math.max(glyph.width,glyph.height)};
-    });
-    const compact=measure();
-    tools.style.setProperty('--camera-tool-button-scale','1');
-    const original=measure();
-    tools.style.removeProperty('--camera-tool-button-scale');
-    return compact.length===3&&compact.every((box,index)=>box.width>0&&Math.abs(box.width-box.height)<.1
-     &&Math.abs(box.width-original[index].width*.8)<.1&&Math.abs(box.glyph-original[index].glyph)<.1);
-   })()`);
-   await until(widget,`[...document.querySelectorAll('.camera-card-tools button')].every(button=>button.disabled||button.dataset.widgetControlId)`);
-   await check('each playing desktop camera button keeps its own native hover across WebView exits',widget,`(async()=>{
-    const tools=document.querySelector('.camera-card-tools');
-    const buttons=[...tools.querySelectorAll('button:enabled')];
-    if(buttons.length<2||new Set(buttons.map(button=>button.dataset.widgetControlId)).size!==buttons.length)return false;
-    const [first,second]=buttons;
-    const initial=getComputedStyle(first).backgroundColor;
-    const hover=button=>monitorFixture.emit('desktop-widget-hover',{widgetId:'camera-pin',controlId:button?Number(button.dataset.widgetControlId):null});
-    hover(first);
-    await Promise.all(first.getAnimations().map(animation=>animation.finished));
-    if(getComputedStyle(first).backgroundColor===initial)return false;
-    for(let frame=0;frame<4;frame++){
-     first.dispatchEvent(new PointerEvent('pointerleave'));
-     first.dispatchEvent(new MouseEvent('mouseleave'));
-     await new Promise(resolve=>setTimeout(resolve,70));
-     if(!first.hasAttribute('data-widget-control-hover')||getComputedStyle(first).backgroundColor===initial)return false;
-    }
-    hover(second);
-    if(first.hasAttribute('data-widget-control-hover')||!second.hasAttribute('data-widget-control-hover'))return false;
-    hover(null);
-    return !tools.querySelector('[data-widget-control-hover]')&&tools.closest('.camera-card-preview').hasAttribute('data-hover');
-   })()`);
-   await widget.evaluate(`(() => {
-    monitorFixture.previewClosing=new Promise(resolve=>{monitorFixture.finishPreviewClose=resolve;});
-    monitorFixture.widgetOpening=new Promise(resolve=>{monitorFixture.finishWidgetOpen=resolve;});
-    const preview=document.querySelector('.camera-card-preview');
-    monitorFixture.doubleClickPreview=()=>{
-     for(let detail=1;detail<=2;detail++)preview.dispatchEvent(new MouseEvent('click',{bubbles:true,detail}));
-    };
-    for(let i=0;i<5;i++)monitorFixture.doubleClickPreview();
-   })()`);
-   await check('repeated desktop double clicks wait for one preview release before opening details',widget,
-    'monitorFixture.calls.filter(c=>c.command==="camera_card_preview_close").length===1&&monitorFixture.calls.filter(c=>c.command==="camera_card_preview_open").length===1&&!monitorFixture.calls.some(c=>c.command==="desktop_widget_open")');
-   await widget.evaluate('monitorFixture.finishPreviewClose()');
-   await until(widget,'monitorFixture.calls.some(c=>c.command==="desktop_widget_open"&&c.args.widgetId==="camera-pin")');
-   await widget.evaluate('for(let i=0;i<5;i++)monitorFixture.doubleClickPreview()');
-   await check('the desktop preview remains paused until the one detail open completes',widget,
-    'document.querySelector(".camera-card-preview[data-preview-state=paused] .camera-card-play").disabled&&monitorFixture.calls.filter(c=>c.command==="desktop_widget_open").length===1&&monitorFixture.calls.filter(c=>c.command==="camera_card_preview_open").length===1');
-   await widget.evaluate('monitorFixture.finishWidgetOpen()');
-   await until(widget,'!!document.querySelector(".camera-card-preview .camera-card-play:enabled")');
-  }else{
-   await widget.evaluate('document.querySelector(".camera-card-entry").click()');
-   await until(widget,'monitorFixture.calls.some(c=>c.command==="desktop_widget_open"&&c.args.widgetId==="camera-pin")');
-  }
-  await widget.evaluate('monitorFixture.emit("desktop-resource-state",{version:1,revision:2,visible:true,visibleCards:[]})');
-  await until(widget,'monitorFixture.calls.some(c=>c.command==="camera_card_preview_close")');
-  await widget.evaluate('monitorFixture.emit("desktop-resource-state",{version:1,revision:3,visible:true,visibleCards:["camera-pin"]})');
-  await until(widget,'!!document.querySelector(".camera-card-preview:is([data-preview-state=idle],[data-preview-state=paused]):not([hidden],[inert])")');
-  await check('the restored desktop cover also respects the rounded clip',widget,clippedCorners);
-  await check('pausing releases the live canvas and its decoder viewport',widget,
-   '!document.querySelector(".camera-card-frame,.camera-card-source")');
-  await until(widget,'monitorFixture.calls.some(c=>c.command==="desktop_widget_open"&&c.args.widgetId==="camera-pin")');
-  await check('returning to the desktop card does not restart playback',widget,'monitorFixture.calls.filter(c=>c.command==="camera_card_preview_open").length===1');
-  await widget.evaluate('monitorFixture.previewReleased=true;document.querySelector(".camera-card-play").click()');
-  await until(widget,'monitorFixture.calls.filter(c=>c.command==="camera_card_preview_open").length===2&&!!document.querySelector(".camera-card-play:enabled")');
-  await check('the detail reservation leaves the pin ready to play without a stale account error',widget,
-   '!document.querySelector(".camera-card-preview[data-preview-state=error],.camera-card-status:not([hidden]),.camera-card-source")');
-  await widget.evaluate('monitorFixture.previewReleased=false;monitorFixture.previewPackets=[];document.querySelector(".camera-card-play").click()');
-  await until(widget,'monitorFixture.calls.filter(c=>c.command==="camera_card_preview_open").length===3');
-  if(packets.length){
-   await widget.evaluate('monitorFixture.previewPackets='+JSON.stringify(packets));
-   await until(widget,'!!document.querySelector(".camera-card-preview[data-preview-state=playing] .camera-card-frame")',70);
-  }
-  await widget.evaluate('window.resumingPin=document.querySelector(".camera-card-preview");monitorFixture.emit("desktop-resource-state",{version:1,revision:9,visible:false})');
-  await until(widget,'!document.querySelector(".camera-card-source")');
-  await widget.evaluate('monitorFixture.previewPackets=[];monitorFixture.emit("desktop-resource-state",{version:1,revision:10,visible:true,visibleCards:["camera-pin"]})');
-  await until(widget,'monitorFixture.calls.filter(c=>c.command==="camera_card_preview_open").length===4');
-  await check('the visible desktop pin restores an active preview only once',widget,
-   'document.querySelector(".camera-card-preview")===resumingPin&&resumingPin.dataset.previewState==="loading"&&!resumingPin.querySelector(".camera-card-frame")');
-  if(packets.length){
-   await widget.evaluate('monitorFixture.previewPackets='+JSON.stringify(packets));
-   await until(widget,'!!document.querySelector(".camera-card-preview[data-preview-state=playing] .camera-card-frame")',70);
-  }
- }finally{
-  widget.close();await client.call('Target.closeTarget',{targetId:widgetTab});await client.call('Page.bringToFront');
- }
-
  await client.call('Page.navigate',{url:address});
- await until(client,'document.querySelector(".home-title")?.textContent.includes("测试家庭 b")&&document.querySelector(".home-screen")?.dataset.localPreferencesReady==="true"&&monitorFixture.calls.some(c=>c.command==="plugin:event|listen"&&c.args.event==="desktop-widget-open")');
+ await until(client,'document.querySelector(".home-title")?.textContent.includes("测试家庭 b")&&document.querySelector(".home-screen")?.dataset.localPreferencesReady==="true"');
+ await client.evaluate('document.querySelector(".home-title").click();document.querySelector("[data-focus-key=home-choice-a]").click()');
+ await until(client,'document.querySelector(".home-title")?.textContent.includes("测试家庭 a")&&!!document.querySelector("[data-device-id=camera-a] .device-card-open")');
  await client.evaluate(`(() => {
-  monitorFixture.openPin=()=>monitorFixture.emit('desktop-widget-open',{homeId:'a',did:'camera-a'});
-  for(let i=0;i<6;i++)monitorFixture.openPin();
+  monitorFixture.openCamera=()=>document.querySelector('[data-device-id=camera-a] .device-card-open')?.click();
+  for(let i=0;i<6;i++)monitorFixture.openCamera();
  })()`);
  try{
   await until(client,'monitorFixture.calls.some(c=>c.command==="read_camera"&&c.args.sessionId==="fixture-new-session")');
@@ -1297,13 +1126,13 @@ async function checkWindows(checks){
   const opened=await client.evaluate(`({home:document.querySelector('.home-title')?.textContent,
    screen:document.querySelector('.page-camera')?.className,
    calls:monitorFixture.calls.map(({command})=>command).filter(command=>/home|camera|device_panel/.test(command)).slice(-24)})`);
-  throw Error(`${error.message}. Desktop pin fixture: ${JSON.stringify(opened)}`,{cause:error});
+  throw Error(`${error.message}. Camera card fixture: ${JSON.stringify(opened)}`,{cause:error});
  }
  await client.evaluate(`(() => {
   window.currentCameraStage=document.querySelector('.page-camera');
-  for(let i=0;i<6;i++)monitorFixture.openPin();
+  for(let i=0;i<6;i++)monitorFixture.openCamera();
  })()`);
- await check('duplicate pin opens reuse the same detail and do not restart its camera reader',client,`(() => {
+ await check('repeated card activation reuses the same detail and does not restart its camera reader',client,`(() => {
   const count=(name)=>monitorFixture.calls.filter(c=>c.command===name).length;
   return !!currentCameraStage&&currentCameraStage===document.querySelector('.page-camera')
    &&monitorFixture.calls.filter(c=>c.command==='select_home'&&c.args.homeId==='a').length===1
@@ -1311,9 +1140,17 @@ async function checkWindows(checks){
  })()`);
  await client.evaluate('document.querySelector(".page-camera .page-icon-button").click()');
  await until(client,'!document.querySelector(".page-camera")&&monitorFixture.calls.filter(c=>c.command==="stop_camera").length===1');
- await client.evaluate('monitorFixture.openPin()');
- await until(client,'monitorFixture.calls.filter(c=>c.command==="start_camera").length===2');
- await check('a later desktop open works again after returning from camera details',client,'!!document.querySelector(".page-camera")');
+ // The card activation animation and the home refresh must settle before a new activation.
+ await until(client,'!!document.querySelector("[data-device-id=camera-a] .device-card-open")');
+ await delay(500);
+ await client.evaluate('monitorFixture.openCamera()');
+ try{
+  await until(client,'monitorFixture.calls.filter(c=>c.command==="start_camera").length===2');
+ }catch(error){
+  console.error('Second open camera state:',JSON.stringify(await client.evaluate(`(()=>{const card=document.querySelector('[data-device-id=camera-a] .device-card-open'),page=document.querySelector('.page-camera'),stage=document.querySelector('.device-stage');return {home:document.querySelector('.home-title')?.textContent,card:!!card,cardConnected:card?.isConnected,page:!!page,stageState:stage?.dataset.state,videoState:stage?.dataset.videoState,cameraView:stage?.dataset.cameraView,stageText:page?.innerText.slice(0,240),calls:monitorFixture.calls.slice(-30).map(c=>c.command+(c.args?.did?':'+c.args.did:''))}})()`)));
+  throw error;
+ }
+ await check('a later card activation works again after returning from camera details',client,'!!document.querySelector(".page-camera")');
  await client.call('Page.navigate',{url:address});
  await until(client,'!!document.querySelector(".home-monitor-card")');
  if(!await client.evaluate('document.querySelector(".home-title").textContent.includes("测试家庭 a")')){
@@ -1353,7 +1190,12 @@ async function checkWindows(checks){
   window.remoteCard=document.querySelector('.camera-gallery-slot[data-lens-id="10"] .camera-card-preview');remoteCard.scrollIntoView();`);
  await until(client,'!remoteCard.querySelector(".camera-card-play").disabled');
  await client.evaluate('remoteCard.querySelector(".camera-card-play").click();remoteMain.querySelector(".camera-card-play").click()');
- await until(client,'monitorFixture.calls.some(c=>c.command==="camera_card_preview_read")');
+ try{
+  await until(client,'monitorFixture.calls.some(c=>c.command==="camera_card_preview_read")');
+ }catch(error){
+  console.error('Gallery preview state:',JSON.stringify(await client.evaluate(`(()=>{const calls=monitorFixture.calls.slice(-12);return {errors:window.fixtureErrors,previews:[...document.querySelectorAll('.camera-gallery-slot .camera-card-preview')].map(node=>({state:node.dataset.previewState,text:node.textContent.slice(0,160),viewport:node.querySelector('.camera-secondary-viewport')?.dataset.videoState,status:node.querySelector('.camera-status')?.textContent,description:node.getAttribute('aria-description')})),calls:calls.map(c=>({command:c.command,target:c.args?.target&&{did:c.args.target.did,homeId:c.args.target.homeId,generation:c.args.target.generation,galleryId:!!c.args.target.galleryId},allLenses:c.args?.allLenses}))}})()`)));
+  throw error;
+ }
  await check('remote playback acquires the original camera and household without changing the home selection',client,`(() => {
   const calls=monitorFixture.calls.slice(monitorFixture.groupStart),member=calls.find(c=>c.command==='camera_gallery_open')?.args,target=calls.find(c=>c.command==='camera_card_preview_open')?.args.target;
   return member?.scope==='monitor-fixture-account'&&target?.galleryId&&target.did===member.did&&target.homeId===member.homeId&&member.homeId==='b'&&member.generation===55

@@ -322,12 +322,6 @@ fn active() -> Result<std::sync::MutexGuard<'static, (u64, Result<Route>)>> {
         .lock()
         .map_err(app_settings::storage)
 }
-#[cfg(all(windows, feature="desktop"))]
-pub(crate) fn reload_worker_route() -> Result<String> {
-    let mut state = active()?;
-    *state = (state.0.wrapping_add(1), load());
-    state.1.as_ref().map(crate::mcp_core::fingerprint).map_err(Clone::clone)
-}
 pub(crate) fn route() -> Result<Route> {
     active()?.1.clone()
 }
@@ -378,9 +372,6 @@ pub(crate) async fn save_network_settings(
     if window.label() != "main" {
         return Err(AppError::stale());
     }
-    #[cfg(windows)]
-    return crate::notifications::change_route(|| commit_network_settings(settings)).await;
-    #[cfg(not(windows))]
     commit_network_settings(settings)
 }
 

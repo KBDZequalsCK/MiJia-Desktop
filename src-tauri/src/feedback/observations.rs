@@ -5,7 +5,7 @@ use tauri::Manager;
 
 pub(super) fn identity(d: &Device) -> String {
     crate::mcp_core::fingerprint(&(
-        crate::widget_layout::device_fingerprint(d),
+        crate::device_identity::device_fingerprint(d),
         &d.owner_id,
         &d.firmware_version,
         &d.plugin_version,
@@ -486,7 +486,6 @@ pub(crate) async fn feedback_observation(
     state: tauri::State<'_, AppState>,
     target: Option<crate::camera_card_preview::Target>,
     preview_id: Option<String>,
-    widget_id: Option<String>,
     monitor: Option<crate::monitor::actions::Target>,
     attempt: Option<String>,
     sequence: Option<u32>,
@@ -505,26 +504,6 @@ pub(crate) async fn feedback_observation(
         owner.monitors.require_member(&m)?;
         let (cloud, d) = owner.monitor_device(&m).await?;
         (m.home_id, cloud, d)
-    } else if let Some(widget) = widget_id {
-        if camera.is_some() || template.is_some() {
-            return Err(AppError::stale());
-        }
-        let widgets = app.state::<Arc<crate::desktop_widgets::Widgets>>();
-        let pin = widgets.pin_for_window(&window, Some(&widget))?;
-        widgets.check_scope(&pin.scope).await?;
-        let root = state.inner.lock().await;
-        let device = root
-            .devices
-            .iter()
-            .find(|d| {
-                d.did == pin.did && crate::widget_layout::device_fingerprint(d) == pin.fingerprint
-            })
-            .ok_or_else(AppError::stale)?;
-        (
-            pin.home_id,
-            root.cloud.clone().ok_or_else(AppError::stale)?,
-            device.clone(),
-        )
     } else {
         let t = target.ok_or_else(AppError::stale)?;
         let (cloud, d) = if let Some(lease) = preview_id {

@@ -31,8 +31,8 @@ const diagnosticKinds = new Set([
  'videoCloudService','videoNegotiationInvalid','videoLegacyCredentials','videoLegacyUnsupported','videoProtocolUnsupported','videoProtocol',
  'videoTransportUnavailable','videoNetwork','videoConnectTimeout','videoAuthTimeout','videoAuthRejected',
  'videoTutkRemoteUnavailable','videoTutkDiscoveryMismatch','videoCodecUnsupported','videoLensChannelUnsupported',
- 'videoMediaPacketInvalid','videoDecode','videoReadTimeout','videoPresentationTimeout','videoRuntime',
- 'videoDecoderStart','videoRender','videoPacketLoss','videoQualityRestore',
+ 'videoMediaPacketInvalid','videoDecode','videoReadTimeout','videoPresentationTimeout',
+ 'videoDecoderStart','videoPacketLoss','videoQualityRestore',
 ]);
 
 const networkPaths=['missingHost','crossSubnet','onLink','ambiguous','noOnLink','unknown'] as const;
@@ -204,10 +204,9 @@ type CameraReportSample={
 };
 const timings:readonly CameraReportTiming[]=['requested','authenticated','firstMedia','firstRendered'];
 const codecNames=new Set(['h264','h265','hevc','opus','pcma','aac','pcm']);
-const playerModes=['system','opening','software','keyframe','failed'] as const;
+const playerModes=['system','failed'] as const;
 const cs2LanStates=['direct','missingHost','offSubnet','noRoute','ambiguous','noReply','identityMismatch','connectionFailed','authenticationFailed'] as const;
-const decoderStages=['keyframeTimeout','decodeFailed','decodeInput','decodeRender','decodeBackpressure','decodeProtocol','decodeClosed','staleContext',
- 'runtime','start','decode','unsupported','format','timeout','network','render','policy'] as const;
+const decoderStages=['start','decode','unsupported','format','timeout','network'] as const;
 
 function count(value:unknown,max=Number.MAX_SAFE_INTEGER):number|undefined {
  return typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&value<=max?value:undefined;
@@ -327,8 +326,6 @@ function projectReport(sample:CameraReportSample,playback?:PlaybackTrace,seconda
   :kind==='permissionDenied'||kind==='forbidden'?'当前账号没有播放权限。'
   :kind==='videoDecode'?'视频解码失败。'
   :kind==='videoDecoderStart'?'视频解码器启动失败。'
-  :kind==='videoRuntime'?'兼容播放器运行环境不可用。'
-  :kind==='videoRender'?'视频已解码，但无法显示画面。'
   :kind==='videoPresentationTimeout'?'收到视频数据，但画面未能显示。'
   :timeline.some(item=>item.stage==='firstRendered')?'已呈现首帧。':'尚未观测到首帧。');
  const media={

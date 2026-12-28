@@ -6,7 +6,7 @@ await fs.mkdir(out,{recursive:true});
 const port=Number(process.env.MIJIA_BROWSER_CDP??9444);
 const free=port=>new Promise((resolve,reject)=>{const server=net.createServer();server.once('error',()=>reject(Error('Required fixture port is in use: '+port)));server.listen(port,'127.0.0.1',()=>server.close(resolve));});
 await free(1421);await free(port);
-const candidates=[process.env.CHROME_PATH,path.join(process.env.PROGRAMFILES??'','Google/Chrome/Application/chrome.exe'),path.join(process.env['PROGRAMFILES(X86)']??'','Google/Chrome/Application/chrome.exe'),path.join(process.env.PROGRAMFILES??'','Microsoft/Edge/Application/msedge.exe'),'/usr/bin/google-chrome','/usr/bin/chromium'];
+const candidates=[process.env.CHROME_PATH,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
 let browserPath;for(const candidate of candidates.filter(Boolean)){try{await fs.access(candidate);browserPath=candidate;break;}catch{}}if(!browserPath)throw Error('Set CHROME_PATH to an installed Chrome or Edge executable');
 const profile=await fs.mkdtemp(path.join(os.tmpdir(),'mijia-offline-browser-'));
 const viteLog=await fs.open(path.join(out,'vite.log'),'w');
@@ -20,7 +20,6 @@ const entries=[
  ['scripts/check-camera-mini.mjs',path.join(out,'camera-mini.json'),path.join(out,'camera-mini.json')],
  ['scripts/check-touch.mjs',path.join(out,'touch.json'),path.join(out,'touch.json')],
  ['scripts/check-production-ui.mjs',path.join(out,'production-ui.json'),path.join(out,'production-ui.json')],
- ['scripts/check-compat-media.mjs',path.join(out,'compat-media-browser.json'),path.join(out,'compat-media-browser.json')],
  ['scripts/check-monitor-catalog.mjs',path.join(out,'monitor-catalog-browser.json'),path.join(out,'monitor-catalog-browser.json')],
  ['scripts/check-assistant.mjs','.tools/assistant-browser-results.json'],
  ['scripts/check-card-captions.mjs','.tools/card-captions-browser-results.json'],
@@ -33,14 +32,12 @@ const entries=[
  ['scripts/check-settings-style.mjs',path.join(out,'settings-style/results.json'),path.join(out,'settings-style')],
  ['scripts/check-plugins-ui.mjs',path.join(out,'plugins-ui.json'),String(port)],
  ['scripts/check-plugin-updates-ui.mjs',path.join(out,'plugin-updates-ui.json'),String(port)],
- ['scripts/check-desktop-grid.mjs','.tools/desktop-grid-browser-results.json'],
- ['scripts/perf/check-widget-browser.mjs',path.join(out,'widget-browser.json'),path.join(out,'widget-browser.json')],
  ['scripts/perf/check-lifecycle-browser.mjs',path.join(out,'lifecycle-browser.json'),String(port),'http://127.0.0.1:1421',path.join(out,'lifecycle-browser.json')],
 ].filter(([script])=>!filters.size||filters.has(script));
 const results=[];
 let browserConnection;
 try{
-for(let n=0;n<100;n++){try{if((await pages(port)).length&&(await fetch('http://127.0.0.1:1421/scripts/compat-media-fixture.ts',{signal:AbortSignal.timeout(5000)})).ok)break;}catch{}if(n===99)throw Error('Browser fixture startup timed out');await new Promise(r=>setTimeout(r,200));}
+for(let n=0;n<100;n++){try{if((await pages(port)).length&&(await fetch('http://127.0.0.1:1421/camera-mini.html',{signal:AbortSignal.timeout(5000)})).ok)break;}catch{}if(n===99)throw Error('Browser fixture startup timed out');await new Promise(r=>setTimeout(r,200));}
 const version=await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(5000)});
 browserConnection=await connect(await version.json());
 for(const [script,resultPath,...args]of entries){

@@ -51,7 +51,7 @@
 
 `devices[].system` 使用 `models` 匹配型号，或使用 `match` 匹配一组同时成立的条件，包含 `familyPrefix`、`versionPrefix`、`modelPrefix`、`boardManufacturer`、`boardProductPrefix`、`gpu` 和 `requiredWmiClasses`。省略整机厂商时，每组条件都要包含主板、显卡或必需 WMI 类。
 
-从客户端 0.1.6 起，系统设备视图可用 `systemProductName: true` 显示 Windows 报告的产品型号。`match` 最多支持 96 组条件。同一控件的 WMI 或 IOCTL 读通道可用 `preflight: true` 声明写入前的只读能力查询。`fallbackOnUnavailable: true` 允许适配器在只读通道不可用时收到 `null` 并测试备用读通道。写入拒绝和传输中断继续透传。ROOT WMI 的 `readWmiInteger` 可用 `filter: {property, equals}` 读取匹配条件的唯一行。
+从客户端 0.1.6 起，系统设备视图可用 `systemProductName: true` 显示 宿主报告的产品型号。`match` 最多支持 96 组条件。同一控件的 WMI 或 IOCTL 读通道可用 `preflight: true` 声明写入前的只读能力查询。`fallbackOnUnavailable: true` 允许适配器在只读通道不可用时收到 `null` 并测试备用读通道。写入拒绝和传输中断继续透传。ROOT WMI 的 `readWmiInteger` 可用 `filter: {property, equals}` 读取匹配条件的唯一行。
 
 客户端 0.1.6 起，使用 `image` 的视图可同时声明 `artworkSize: "wide"`。中号和大号卡片与产品页头会给横向设备图更多空间，图片保留原始比例。
 
@@ -65,7 +65,7 @@ GPU 规则使用 `gpuIndex`，默认 `0`，按厂商及完整 PCI 地址稳定�
 
 `devices[].localHttp` 引用一个默认值为空的文本设置。用户填写完整的私有 IPv4 或 IPv6 ULA 设备地址后出现标准卡片。每条通道固定一个相对路径，读操作使用 GET，写操作使用 POST 和 JSON 对象。每个请求和响应最多 2048 字节。重定向、回环、链路本地地址和自动代理均不适用于该传输。更新或回退后须重新绑定设备地址。
 
-`devices[].serial` 按 USB VID/PID 选择端口并固定波特率。通道声明读写方向、帧长度和可选前缀。所有帧最多 1024 字节。Windows 重新打开串口时核对 USB 身份。
+`devices[].serial` 按 USB VID/PID 选择端口并固定波特率。通道声明读写方向、帧长度和可选前缀。所有帧最多 1024 字节。宿主重新打开串口时核对 USB 身份。
 
 后台周期为 500 至 60000 毫秒。一个型号最多 128 个控件。`tick` 支持范围、开关、枚举、单色和多色目标。宿主独立读回写入结果，手动接管、设备解绑或系统挂起取消闭环。
 

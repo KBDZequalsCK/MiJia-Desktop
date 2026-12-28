@@ -188,7 +188,6 @@ fn remove(app: &AppHandle, label: &str, destroy: bool) {
     if let Some(v) = view {
         v.alive.store(false, Release);
         v.ack.lock().unwrap().take();
-        crate::camera_decode::close_for_window(label);
         v.state.stop_camera_sessions();
         if destroy {
             if let Some(w) = app.get_webview_window(label) {
@@ -555,7 +554,6 @@ pub async fn camera_mini_retry(
     {
         return Err(AppError::stale());
     }
-    crate::camera_decode::close_for_window(&v.label);
     // A decoder failure can leave a healthy live stream in another detail.
     // Give it the command channel before dropping this viewer on retry.
     let _ = window
@@ -716,31 +714,6 @@ pub async fn camera_mini_window(
         _ => Err(AppError::stale()),
     }
 }
-pub async fn decoder(
-    label: &str,
-    home: &str,
-    generation: u64,
-    did: &str,
-) -> Result<(usize, usize)> {
-    let v = lookup(label)?;
-    let id = v.id();
-    v.validate(&id).await?;
-    if v.home != home || v.generation != generation || v.device.did != did {
-        return Err(AppError::stale());
-    }
-    v.state
-        .validate_camera_media_session(home, generation, did, &id)
-        .await?;
-    // Each retry creates a new opaque id. Old decoder leases cannot feed
-    // bytes into a replacement session, even in the same WebView.
-    let identity = uuid::Uuid::parse_str(&id)
-        .map_err(|_| AppError::stale())?
-        .as_u128() as usize;
-    let slots = crate::camera::media_control::device_features(&v.device)
-        .lenses
-        .map_or(1, |l| l.len().clamp(1, 2));
-    Ok((identity, slots))
-}
 async fn finish(app: &AppHandle, v: &View) -> Result<()> {
     let _lock = v.serial.lock().await;
     if !v.alive.load(Acquire) {
@@ -876,12 +849,6 @@ fn allows(cmd: &str) -> bool {
             | "camera_mini_window"
             | "touch_window_move"
             | "camera_mini_retry"
-            | "camera_decode_open"
-            | "camera_decode_feed"
-            | "camera_decode_ack"
-            | "camera_decode_viewport"
-            | "camera_decode_close"
-            | "camera_decode_finish"
     )
 }
 pub(crate) fn guard(
@@ -917,7 +884,7 @@ mod tests {
     }
     #[test]
     fn mini_commands_are_narrow() {
-        assert!(allows("touch_window_move") && allows("camera_mini_read") && allows("camera_decode_open"));
+        assert!(allows("touch_window_move") && allows("camera_mini_read"));
         for cmd in [
             "open_camera_mini",
             "return_camera_mini",
@@ -928,6 +895,7 @@ mod tests {
             "app_settings",
             "change_camera_power",
             "camera_mini_read_other",
+            "camera_decode_open",
         ] {
             assert!(!allows(cmd));
         }

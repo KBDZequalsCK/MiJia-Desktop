@@ -26,10 +26,10 @@ test('normalizeHtmlForDigest ignores daily GitHub star/download counters and bun
   </head><body>
     <h1>米家Desktop</h1>
     <ul class="github-stats" aria-label="GitHub 项目数据">
-      <li><a href="https://github.com/ALittlePandaMan/mijia-desktop/stargazers" aria-label="GitHub 星标数 421"><strong>421</strong><span>星标</span></a></li>
-      <li><a href="https://github.com/ALittlePandaMan/mijia-desktop/releases" aria-label="GitHub 正式版安装包和便携版累计下载 6,001 次"><strong>6k</strong><span>GitHub 下载</span></a></li>
+      <li><a href="https://github.com/KBDZequalsCK/MiJia-Desktop/stargazers" aria-label="GitHub 星标数 421"><strong>421</strong><span>星标</span></a></li>
+      <li><a href="https://github.com/KBDZequalsCK/MiJia-Desktop/releases" aria-label="GitHub 正式版 macOS 安装包累计下载 6,001 次"><strong>6k</strong><span>GitHub 下载</span></a></li>
     </ul>
-    <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/download/v0.1.5/mijia-desktop-v0.1.5-windows-x64-setup.exe">下载 Windows 版</a>
+    <a href="https://github.com/KBDZequalsCK/MiJia-Desktop/releases/download/v0.1.5/mijia-desktop-v0.1.5-macos-arm64.dmg">下载 macOS 版</a>
     <script src="/_next/static/chunks/0j1we3cwg31qe.js"></script>
     <script>self.__next_f.push([1,"build-id-day-1-stars-421"])</script>
   </body></html>`;
@@ -41,10 +41,10 @@ test('normalizeHtmlForDigest ignores daily GitHub star/download counters and bun
   </head><body>
     <h1>米家Desktop</h1>
     <ul class="github-stats" aria-label="GitHub 项目数据">
-      <li><a href="https://github.com/ALittlePandaMan/mijia-desktop/stargazers" aria-label="GitHub 星标数 1,280"><strong>1.3k</strong><span>星标</span></a></li>
-      <li><a href="https://github.com/ALittlePandaMan/mijia-desktop/releases" aria-label="GitHub 正式版安装包和便携版累计下载 18,450 次"><strong>18.5k</strong><span>GitHub 下载</span></a></li>
+      <li><a href="https://github.com/KBDZequalsCK/MiJia-Desktop/stargazers" aria-label="GitHub 星标数 1,280"><strong>1.3k</strong><span>星标</span></a></li>
+      <li><a href="https://github.com/KBDZequalsCK/MiJia-Desktop/releases" aria-label="GitHub 正式版 macOS 安装包累计下载 18,450 次"><strong>18.5k</strong><span>GitHub 下载</span></a></li>
     </ul>
-    <a href="https://github.com/ALittlePandaMan/mijia-desktop/releases/download/v0.1.5/mijia-desktop-v0.1.5-windows-x64-setup.exe">下载 Windows 版</a>
+    <a href="https://github.com/KBDZequalsCK/MiJia-Desktop/releases/download/v0.1.5/mijia-desktop-v0.1.5-macos-arm64.dmg">下载 macOS 版</a>
     <script src="/_next/static/chunks/8k2ab9def12gh.js"></script>
     <script>self.__next_f.push([1,"build-id-day-2-stars-1280"])</script>
   </body></html>`;

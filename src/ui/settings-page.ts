@@ -9,9 +9,7 @@ import {mediaStorageSettings} from './media-storage-settings';
 import {settingsNavigationIcon} from './settings-navigation-icons';
 import {settingsCopy,settingsGroup,settingsSwitch} from './settings-content';
 import {deviceArtwork} from './device-artwork';
-import {desktopGridSettings} from './settings-desktop-grid';
 import './settings-page.css';
-import {notificationSettings} from './notification-settings';
 import {networkSettings} from './network-settings';
 import {pluginsSettings,type PluginDeviceRooms} from './plugins-settings';
 import type {PluginsController} from '../plugins';
@@ -19,7 +17,7 @@ import {monitorMembers,type MonitorCatalogController} from '../monitor-catalog';
 import {monitorPaneExcluded,monitorPanes,orderMonitorPanes} from '../monitor-panes';
 import {MonitorReorder} from './monitor-reorder';
 
-import {bindSettingsView,captureSettingsView,restoreSettingsView,settingsCategories as categories,type SettingsViewState,type SettingsPanelState,type SettingsList} from './settings-view-state';
+import {bindSettingsView,captureSettingsView,settingsCategories as categories,type SettingsViewState,type SettingsPanelState,type SettingsList} from './settings-view-state';
 export {createSettingsViewState,captureSettingsView,restoreSettingsView,type SettingsCategory,type SettingsViewState,type SettingsPanelState} from './settings-view-state';
 
 interface SettingsProps{
@@ -37,7 +35,6 @@ interface SettingsProps{
  monitorWindow?:{separate:boolean;splitLenses?:boolean;opening:boolean;saving:boolean;change:(enabled:boolean)=>void;changeSplitLenses?:(enabled:boolean)=>void};
  homeAvailable:boolean;changed:()=>void;
  homeName:string;devices:readonly Device[];preferences?:LocalPreferences;loading:boolean;pending:boolean;error?:AppError;homeRetry?:boolean;
- notificationHomeId?:string;
  hiddenRooms?:readonly Room[];restoreRoom?:(id:string)=>void;
  view:SettingsViewState;back:()=>void;retry:()=>void;change:(change:PreferenceChange)=>void;artwork:(device:Device)=>HTMLElement;
 }
@@ -84,18 +81,12 @@ export function settingsPage(props:SettingsProps):HTMLElement{
   content.append(retry);
  }
  if(category==='application'||category==='mcp'||category==='about'){section(category,category==='application'?'应用与启动':category==='about'?'关于':'MCP',props.application?.card(category,panelView)??element('p','settings-empty','设置暂不可用'));return page;}
- if(category==='notifications'){section(category,'通知',notificationSettings(view,props.notificationHomeId,props.loading));return page;}
  if(category==='network'){section(category,'网络',networkSettings(view));return page;}
  if(category==='plugins'){
   section('plugins','插件',props.plugins?pluginsSettings(props.plugins,props.pluginDeviceRooms):element('p','settings-empty','设置暂不可用'));
   const title=content.querySelector<HTMLElement>('.settings-section-heading');
   if(title&&props.plugins?.settingsPlugin)title.hidden=true;
   return page;
- }
- if(category==='desktop'){
-  const desktop=desktopGridSettings(panelView.desktopPaddingDrafts??=new Map(),panelView);
-  desktop.addEventListener('desktop-settings-ready',()=>{if(page.isConnected&&page.parentNode)restoreSettingsView(page.parentNode,view);},{once:true});
-  section('desktop','桌面卡片',desktop);return page;
  }
  const preferences=props.preferences;
  if(!preferences){

@@ -8,178 +8,13 @@ const click=key=>client.evaluate(`(()=>{const node=document.querySelector('[data
 const field=async(key,value)=>client.evaluate(`(()=>{const input=document.querySelector('[data-focus-key="${key}"]');input.focus();input.value=${JSON.stringify(value)};input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 const viewport=async(width,height=960)=>{await client.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await delay(80);};
 const image=async name=>{await client.evaluate('document.fonts.ready');await delay(100);const shot=await client.call('Page.captureScreenshot',{format:'png'});await writeFile(`${output}/${name}.png`,Buffer.from(shot.data,'base64'));};
-const ready=()=>until(client,"!!window.settingsFixture&&!!document.querySelector('.settings-desktop-screen')");
-const overflow="document.querySelector('.settings-scroll').scrollWidth<=document.querySelector('.settings-scroll').clientWidth+1&&[...document.querySelectorAll('.settings-desktop-editor,.settings-desktop-form,.settings-mcp-fields')].every(n=>n.scrollWidth<=n.clientWidth+1)";
+const overflow="document.querySelector('.settings-scroll').scrollWidth<=document.querySelector('.settings-scroll').clientWidth+1&&[...document.querySelectorAll('.settings-mcp-fields')].every(n=>n.scrollWidth<=n.clientWidth+1)";
 try{
  await client.call('Page.enable');await client.call('Runtime.enable');
  await client.call('Emulation.setFocusEmulationEnabled',{enabled:true});
  await client.call('Page.addScriptToEvaluateOnNewDocument',{source:"window.settingsPageErrors=[];addEventListener('error',e=>settingsPageErrors.push(e.message));addEventListener('unhandledrejection',e=>settingsPageErrors.push(String(e.reason)));"});
  await client.call('Page.navigate',{url:'http://127.0.0.1:1421/scripts/settings-style-fixture.html'});
  await until(client,"document.querySelector('.settings-assistant .settings-mcp-status')?.textContent==='已连接'");await viewport(1360,1080);
- await client.evaluate("settingsFixture.select('notifications')");
- await until(client,"!!document.querySelector('[data-focus-key=notice-enabled]')");
- await check('disabled notifications skip inventory',"!settingsFixture.calls.some(c=>c.command==='plugin:device-notifications|catalog')");
- await click('notice-enabled');
- const stableNotice="!document.querySelector('.notice-settings')?.hasAttribute('aria-busy')";
- await until(client,stableNotice+"&&!!document.querySelector('[data-focus-key=notice-d0-0]')");
- const noticeArt=`[...document.querySelectorAll('.notice-disclosure')].every(row=>{
-  const art=row.querySelector('.settings-device-artwork'),name=row.querySelector('.settings-row-label');
-  return art?.getAttribute('aria-hidden')==='true'&&art.offsetWidth===34&&art.offsetHeight===34&&row.offsetHeight===58&&
-   art.getBoundingClientRect().right<name.getBoundingClientRect().left&&name.getBoundingClientRect().right<=row.querySelector('.notice-sub').getBoundingClientRect().left;
- })`;
- await until(client,"document.querySelector('.notice-disclosure .device-product-image')?.naturalWidth>0");
- await check('notification rows keep the artwork slot before the name for both images and category icons',noticeArt+`&&!!document.querySelector('[data-focus-key=notice-d0-1] .settings-device-artwork>.icon')`);
- const noticeHeading=`document.querySelector('.notice-heading>.settings-group-title')?.textContent==='通知设备'&&document.querySelector('.notice-heading').childElementCount===2&&!!document.querySelector('.notice-heading>.notice-filters')`;
- await check('the header shows just the title and filters for the active home',noticeHeading+`&&document.querySelectorAll('.notice-device').length===11&&document.querySelector('.notice-room').textContent==='全屋'&&!document.querySelector('.notice-house')`);
- await check('all devices are grouped by room in the same order as the picker',`[...document.querySelectorAll('.notice-device .notice-sub')].map(n=>n.textContent).join(',')==='客厅,书房,书房,书房,书房,玄关,玄关,玄关,玄关,玄关,未分配'`);
- const chooseRoom=async value=>{
-  await click('notice-room');
-  await client.evaluate(`document.querySelector('.dropdown-popup [role=option][value="${value}"]').click()`);
- };
- await click('notice-room');
- await delay(180);
- await check('notification room list fits four rows below the picker and scrolls internally',`(()=>{
-  const popup=document.querySelector('.dropdown-popup'),anchor=document.querySelector('.notice-room').getBoundingClientRect();
-  const r=popup.getBoundingClientRect();
-  return r.height<=204&&r.top>=anchor.bottom&&popup.scrollHeight>popup.clientHeight&&popup.children[3].getBoundingClientRect().bottom<=r.bottom;
- })()`);
- await image('notifications-rooms');
- await check('keyboard users can reach the last room without scrolling the page',`(()=>{
-  const trigger=document.querySelector('.notice-room'),popup=document.querySelector('.dropdown-popup');
-  trigger.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));
-  return popup.scrollTop>0&&popup.lastElementChild.id===trigger.getAttribute('aria-activedescendant');
- })()`);
- await check('the picker sorts by pinyin, skips rooms with no alerts and ends with unassigned',`[...document.querySelectorAll('.dropdown-popup .dropdown-item-label')].map(n=>n.textContent).join(',')==='全屋,客厅,书房,玄关,未分配'`);
- await client.evaluate("document.querySelector('.dropdown-popup [value=room-r1]').click()");
- await check('room filter updates just the list',noticeHeading+`&&document.querySelectorAll('.notice-device').length===1&&!!document.querySelector('[data-focus-key=notice-d0-0]')`);
- await field('notice-search','门铃');
- await check('search stays within the selected room',"!!document.querySelector('.notice-list .settings-empty')");
- await field('notice-search','');
- await chooseRoom('room-');
- await check('unassigned room filter',`document.querySelectorAll('.notice-device').length===1&&!!document.querySelector('[data-focus-key=notice-d0-10]')`);
- await chooseRoom('');
- await check('room changes are local, with no new requests or settings writes',`['catalog','save'].every(cmd=>settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|'+cmd).length===1)`);
- await field('notice-search','测试台灯');
- await check('search cannot reveal a device with no alerts',"!document.querySelector('.notice-device')&&!!document.querySelector('.notice-list .settings-empty')");
- await field('notice-search','');
- await check('pressing the icon area expands the device without adding a control',`(()=>{
-  const head=document.querySelector('[data-focus-key=notice-d0-0]'),art=head.querySelector('.settings-device-artwork');
-  const r=art.getBoundingClientRect();
-  document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).click();
-  return head.getAttribute('aria-expanded')==='true'&&!art.querySelector('button,[tabindex]');
- })()`);
- await check('notification defaults',"document.querySelector('[data-focus-key=notice-d0-0-batterylow]').value==='10'");
- await check('notification text inputs preserve their ordinary border without a focus halo',`(()=>{
-  const inputs=[...document.querySelectorAll('.notice-search,.notice-limit')];
-  return inputs.length>=3&&inputs.every(input=>{
-   const border=getComputedStyle(input).borderColor;
-   input.focus();
-   const style=getComputedStyle(input);
-   return document.activeElement===input&&input.matches(':focus-visible')&&style.outlineStyle==='none'&&style.boxShadow==='none'&&border===style.borderColor;
-  });
- })()`);
- await check('notification toggles and disclosures retain keyboard focus',`(()=>{
-  return ['enabled','room','d0-0'].every(key=>{
-   const button=document.querySelector('[data-focus-key=notice-'+key+']');
-   button.focus();return button.matches(':focus-visible')&&parseFloat(getComputedStyle(button).outlineWidth)>0;
-  });
- })()`);
- await field('notice-d0-0-templow','');
- await field('notice-d0-0-temphigh','0');
- await field('notice-search','温度');await field('notice-search','');
- await check('empty and zero thresholds survive a list redraw',`document.querySelector('[data-focus-key=notice-d0-0-templow]').value===''&&document.querySelector('[data-focus-key=notice-d0-0-temphigh]').value==='0'`);
- await field('notice-d0-0-templow','15');await field('notice-d0-0-temphigh','32');
- await click('notice-d0-0-temp');
- await until(client,stableNotice+"&&document.querySelector('.notice-status').textContent==='已连接'");
- await check('notification settings saved',"settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save').at(-1).args.preferences.rules[0].high===32");
- await client.evaluate("document.querySelector('[data-focus-key=notice-d0-0-templow]').focus()");
- await image('notifications-light');
- await field('notice-d0-0-templow','44');
- await client.evaluate("document.querySelector('[data-focus-key=notice-d0-0-templow]').dispatchEvent(new Event('change'))");
- await check('crossed thresholds do not persist',"settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save').length===2");
- const savedLimits="document.querySelector('[data-focus-key=notice-d0-0-templow]').value==='15'&&document.querySelector('[data-focus-key=notice-d0-0-temphigh]').value==='32'&&document.querySelector('[data-focus-key=notice-d0-0-temp]').getAttribute('aria-checked')==='true'";
- await check('invalid threshold restores both applied limits immediately',savedLimits);
- await field('notice-search','门铃');
- await check('notification search stays within one home',"document.querySelectorAll('.notice-device').length===1");
- await field('notice-search','');
- await check('a discarded threshold cannot return after a search',savedLimits);
- await chooseRoom('room-r1');
- await client.evaluate("settingsFixture.switchHome(1)");
- await until(client,"!!document.querySelector('[data-focus-key=notice-d1-1]')");
- await check('another home defaults to all rooms without editing the previous home',noticeHeading+`&&document.querySelector('.notice-room').textContent==='全屋'&&!document.querySelector('[data-focus-key=notice-d0-0]')&&document.querySelector('.notice-status').textContent==='已连接'&&settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save').length===2`);
- await click('notice-d1-1');
- await client.evaluate(`settingsFixture.setDelay(100);document.querySelector('[data-focus-key=notice-d1-1-ring]').click();settingsFixture.switchHome(0)`);
- await until(client,"!!document.querySelector('[data-focus-key=notice-d0-0]')");
- await click('notice-d0-0');
- await check('a save in flight across a home change preserves both homes and restores thresholds',`(()=>{
-  const p=settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save').at(-1).args.preferences;
-  return p.rules.length===2&&p.rules.some(r=>r.home==='h1'&&r.event==='ring')&&p.rules.some(r=>r.home==='h0'&&r.high===32)&&document.querySelector('[data-focus-key=notice-d0-0-temp]').getAttribute('aria-checked')==='true'&&document.querySelector('[data-focus-key=notice-d0-0-temphigh]').value==='32';
- })()`);
- await client.evaluate('settingsFixture.setDelay(30);settingsFixture.switchHome(2)');
- await until(client,"!!document.querySelector('[data-focus-key=notice-y2]')");
- await field('notice-search','Y2');
- await click('notice-y2');
- await check('Y2 shows verified motion and fence events only, all opt-in',`(()=>{
-  const rows=[...document.querySelectorAll('.notice-event')];
-  return rows.length===6&&['画面移动','检测到人形','有人进入围栏','有人离开围栏','有人穿越围栏','检测到越界'].every((label,i)=>
-   rows[i].textContent===label&&rows[i].querySelector('[aria-checked=false]')&&!rows[i].querySelector('input'));
- })()`);
- await click('notice-y2-7.2.event');
- await until(client,stableNotice+"&&!document.querySelector('.camera-media-toast')");
- await check('Y2 saves only the selected alert and keeps both previous households',`(()=>{
-  const p=settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save').at(-1).args.preferences;
-  return p.rules.length===3&&p.rules.some(r=>r.home==='h2'&&r.device==='y2'&&r.event==='7.2.event')&&p.rules.some(r=>r.home==='h0')&&p.rules.some(r=>r.home==='h1');
- })()`);
- await click('notice-y2-8.3.alert');
- await until(client,stableNotice);
- await check('Y2 fence crossing and person detection save independently',`(()=>{
-  const p=settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save').at(-1).args.preferences;
-  return p.rules.length===4&&['7.2.event','8.3.alert'].every(id=>p.rules.some(r=>r.home==='h2'&&r.device==='y2'&&r.event===id));
- })()`);
- await image('notifications-y2');
- await click('notice-y2-8.3.alert');
- await until(client,stableNotice);
- await click('notice-y2-7.2.event');
- await until(client,stableNotice);
- await client.evaluate('settingsFixture.switchHome(4)');
- await until(client,"document.querySelector('.notice-list .settings-empty')?.textContent==='暂无可用设备'");
- await check('no fallback to a different home with eligible devices',"!document.querySelector('.notice-device')");
- await client.evaluate("settingsFixture.switchHome(0)");
- await until(client,"!!document.querySelector('[data-focus-key=notice-d0-0]')");
- await click('notice-d0-0');
- await client.evaluate("document.documentElement.dataset.theme='dark'");
- await until(client,"!document.querySelector('.camera-media-toast')");
- await viewport(780,820);await image('notifications-dark');
- await check('notification artwork stays aligned when expanded in a narrow dark window',noticeArt);
- await check('notification narrow layout',overflow);
- await client.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
- const point=await client.evaluate("(()=>{const r=document.querySelector('[data-focus-key=notice-private]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
- await client.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
- await client.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- await until(client,stableNotice+"&&document.querySelector('[data-focus-key=notice-private]')?.getAttribute('aria-checked')==='true'");
- await client.call('Emulation.setTouchEmulationEnabled',{enabled:false});
- await client.evaluate(`(()=>{
-  settingsFixture.setDelay(120);
-  const press=key=>document.querySelector('[data-focus-key=notice-'+key+']').click();
-  press('background');press('private');press('d0-0-battery');press('background');
- })()`);
- await until(client,stableNotice);
- await check('rapid notification changes coalesce with the latest acknowledged revision',`(()=>{
-  const writes=settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save');
-  const {revision,preferences:p}=writes.at(-1).args;
-  return revision===writes.at(-2).args.revision+1&&!p.private&&!p.background&&p.rules.length===3&&p.rules.some(r=>r.event==='battery'&&r.low===10)&&p.rules.some(r=>r.home==='h1'&&r.event==='ring');
- })()`);
- await client.evaluate(`(()=>{
-  document.querySelector('[data-focus-key=notice-private]').click();
-  const low=document.querySelector('[data-focus-key=notice-d0-0-batterylow]');
-  low.value='8';low.dispatchEvent(new Event('input'));low.dispatchEvent(new Event('change'));
-  document.querySelector('[data-focus-key=notice-enabled]').click();
- })()`);
- await until(client,stableNotice+"&&document.querySelector('.notice-status').textContent==='未启用'");
- await check('disable while a rule edit is queued keeps the last threshold without re-enabling notifications',`(()=>{
-  const p=settingsFixture.calls.filter(c=>c.command==='plugin:device-notifications|save').at(-1).args.preferences;
-  return !p.enabled&&p.private&&p.rules.some(r=>r.event==='battery'&&r.low===8)&&document.querySelector('.notice-groups').hidden;
- })()`);
  await client.evaluate("settingsFixture.setDelay(30);delete document.documentElement.dataset.theme;settingsFixture.select('mcp')");
  await viewport(1360,1080);
  await client.evaluate(`(async()=>{
@@ -296,10 +131,6 @@ try{
  await field('network-username','');
  await saveRoute();
  await check('new address allows anonymous use and cannot inherit stored credentials',"settingsFixture.calls.filter(c=>c.command==='save_network_settings').at(-1).args.settings.keepPassword===false");
- await client.evaluate("settingsFixture.failNextRoute('notificationRoute')");
- await selectRoute('跟随系统');
- await check('missing worker confirmation reads the committed route and reports a single warning',
-  "settingsFixture.calls.filter(c=>c.command.endsWith('network_settings')).at(-1).command==='network_settings'&&document.querySelector('.settings-network .settings-select').value==='system'&&"+routeToast('网络设置已保存，通知连接未确认'));
  await client.evaluate("settingsFixture.select('mcp')");
  await until(client,"document.querySelector('.settings-assistant .settings-mcp-status')?.textContent==='已连接'");
  await check('MCP has three groups and actual selected household count',"document.querySelectorAll('.settings-mcp-layout>.settings-group,.settings-mcp-layout>.settings-mcp-families').length===3&&document.querySelector('.settings-mcp-family-heading').textContent.includes('已选择 2 / 3')");
@@ -353,76 +184,6 @@ try{
  await client.evaluate("settingsFixture.setAuth('connectionFailed')");await check('retry remains available on network failure',"document.querySelector('[data-focus-key=assistant-retry]').textContent==='重试连接'&&!document.querySelector('[data-focus-key=assistant-retry]').disabled");await click('assistant-retry');await until(client,"document.querySelector('.settings-assistant .settings-mcp-status')?.textContent==='已连接'");
  await client.evaluate("settingsFixture.setAuth('authorizationRequired')");await check('verification is offered only when required',"!!document.querySelector('[data-focus-key=assistant-authorize]')");await click('assistant-authorize');await until(client,"!!document.querySelector('.settings-assistant-qr')");await client.evaluate("[...document.querySelectorAll('.settings-assistant button')].find(n=>n.textContent==='取消扫码').click()");await delay(80);
  await check('explicit verification can be cancelled',"!document.querySelector('.settings-assistant-qr')&&settingsFixture.calls.some(c=>c.command==='cancel_assistant_authorization')");
- await client.evaluate("settingsFixture.setAuth('authorized');settingsFixture.select('desktop')");await ready();await viewport(1360);
- await client.evaluate("settingsFixture.displays.displays[0].primary=false;settingsFixture.displays.displays[1].primary=true;settingsFixture.displays.displays.push({...structuredClone(settingsFixture.displays.displays[0]),id:'three',name:'显示器 3',primary:false});delete settingsFixture.view.panels.desktop.selectedDesktopDisplayId;settingsFixture.render()");await ready();
- await check('native primary flag orders primary first and retains original display numbers',"(()=>{const nodes=[...document.querySelectorAll('.settings-desktop-display')];return nodes.map(n=>n.dataset.focusKey).join(',')==='desktop-display-two,desktop-display-one,desktop-display-three'&&nodes.map(n=>n.querySelector('.settings-desktop-display-number').textContent).join(',')==='2,1,3'&&settingsFixture.view.panels.desktop.selectedDesktopDisplayId==='two'&&settingsFixture.displays.displays.map(d=>d.id).join(',')==='one,two,three';})()");
- await click('desktop-display-one');await client.evaluate('settingsFixture.render()');await ready();await check('primary-first ordering preserves an explicitly selected secondary display',"settingsFixture.view.panels.desktop.selectedDesktopDisplayId==='one'&&document.querySelector('[data-focus-key=desktop-display-one]').getAttribute('aria-pressed')==='true'");
- await client.evaluate("settingsFixture.displays.displays.pop();settingsFixture.displays.displays[0].primary=true;settingsFixture.displays.displays[1].primary=false;delete settingsFixture.view.panels.desktop.selectedDesktopDisplayId;settingsFixture.render()");await ready();
- await check('display selectors show only one editor without changing enabled screens',"document.querySelectorAll('.settings-desktop-display').length===2&&document.querySelectorAll('.settings-desktop-screen').length===1&&settingsFixture.displays.displays[0].enabled&&!settingsFixture.displays.displays[1].enabled");
- await check('preview follows screen aspect ratio and current grid',"document.querySelector('.settings-desktop-preview-grid').children.length===24&&Math.abs(document.querySelector('.settings-desktop-preview').getBoundingClientRect().width/document.querySelector('.settings-desktop-preview').getBoundingClientRect().height-2560/1440)<.02");
- await check('four independent inset inputs have visible logical-pixel units',"document.querySelectorAll('.settings-desktop-padding input').length===4&&document.querySelectorAll('.settings-desktop-unit').length===4");
- await client.evaluate("window.measureNodes=[...document.querySelectorAll('.settings-desktop-measure')];window.measureIPC=settingsFixture.calls.length");
- for(const [edge,value]of[['top','1'],['right','320'],['bottom','180'],['left','80']])await field(`desktop-padding-one-${edge}`,value);
- await check('four nonzero draft values immediately update dimensions without saves or node replacement',"[...document.querySelectorAll('.settings-desktop-measure')].every((n,i)=>n===measureNodes[i]&&!n.hidden&&n.querySelector('.settings-desktop-measure-label').textContent===({top:'1 px',right:'320 px',bottom:'180 px',left:'80 px'})[n.dataset.edge])&&settingsFixture.calls.length===measureIPC");
- await check('dimension lines match logical-pixel insets and retain endpoint ticks',"(()=>{const p=document.querySelector('.settings-desktop-preview').getBoundingClientRect();return [...document.querySelectorAll('.settings-desktop-measure')].every(n=>{const edge=n.dataset.edge,line=n.querySelector('.settings-desktop-measure-line'),r=line.getBoundingClientRect(),vertical=['top','bottom'].includes(edge),actual=vertical?r.height:r.width,expected=({top:1,right:320,bottom:180,left:80})[edge]/((vertical?1440:2560)/1.25)*(vertical?p.height:p.width);return Math.abs(actual-expected)<1&&getComputedStyle(line,'::before').content!=='none'&&getComputedStyle(line,'::after').content!=='none';});})()");
- await check('tiny padding labels have reserved space outside the grid',"(()=>{const d=document.querySelector('.settings-desktop-diagram').getBoundingClientRect(),g=document.querySelector('.settings-desktop-preview-grid').getBoundingClientRect();return [...document.querySelectorAll('.settings-desktop-measure-label')].every(n=>{const r=n.getBoundingClientRect();return r.left>=d.left&&r.right<=d.right&&r.top>=d.top&&r.bottom<=d.bottom&&(r.right<=g.left||r.left>=g.right||r.bottom<=g.top||r.top>=g.bottom);});})()");
- await image('desktop-measurements');
- for(const edge of ['top','right','bottom','left']){await field(`desktop-padding-one-${edge}`,'0');await check(`zero ${edge} padding hides only its dimension`,`document.querySelector('.settings-desktop-measure[data-edge=${edge}]').hidden`);}
- for(const [edge,value]of[['top','16'],['right','24'],['bottom','80'],['left','24']])await field(`desktop-padding-one-${edge}`,value);
- await field('desktop-padding-one-top','16');await check('desktop inset input has no focus outline',"getComputedStyle(document.activeElement).outlineStyle==='none'&&getComputedStyle(document.activeElement).boxShadow==='none'");
- await check('preview has exactly two semantic colors without a frame, stripe or cell stroke',"(()=>{const p=document.querySelector('.settings-desktop-preview'),w=document.querySelector('.settings-desktop-preview-work'),cells=[...document.querySelectorAll('.settings-desktop-preview-grid>.settings-desktop-cell')];return getComputedStyle(p).backgroundColor==='rgb(247, 248, 250)'&&getComputedStyle(p).borderWidth==='0px'&&getComputedStyle(w).backgroundColor==='rgba(0, 0, 0, 0)'&&cells.every(c=>getComputedStyle(c).backgroundColor==='rgb(255, 255, 255)'&&getComputedStyle(c).borderWidth==='0px'&&getComputedStyle(c).boxShadow==='none');})()");
- await check('desktop explanatory text is removed and grid selection stays visible',"!document.querySelector('.settings-desktop-note')&&!document.querySelector('.settings-desktop-screen').textContent.includes('在系统工作区内额外预留')&&document.querySelector('.settings-desktop-preset[aria-pressed=true] .icon')&&getComputedStyle(document.querySelector('.settings-desktop-display[aria-pressed=true]')).borderColor==='rgb(36, 100, 216)'");
- await image('desktop-light');
- await field('desktop-padding-one-bottom','160');
- await check('editing insets updates preview without writing settings',"document.querySelector('.settings-desktop-preview').getAttribute('aria-label').includes('下 160')&&settingsFixture.displays.displays[0].padding.bottom===80");
- await client.evaluate("window.previewCalls=settingsFixture.calls.length;window.previewStart=document.querySelector('.settings-desktop-preview-grid').getBoundingClientRect().toJSON()");for(const [edge,value]of[['top','40'],['right','100'],['bottom','180'],['left','80']])await field(`desktop-padding-one-${edge}`,value);
- await check('all four insets shrink the white grid immediately without a save',"(()=>{const r=document.querySelector('.settings-desktop-preview-grid').getBoundingClientRect();return r.x>previewStart.x&&r.y>previewStart.y&&r.width<previewStart.width&&r.height<previewStart.height&&settingsFixture.calls.length===previewCalls&&settingsFixture.displays.displays[0].padding.bottom===80;})()");for(const [edge,value]of[['top','16'],['right','24'],['bottom','160'],['left','24']])await field(`desktop-padding-one-${edge}`,value);
- await click('desktop-display-two');await check('switching display only selects it; unavailable grid is disabled',"settingsFixture.view.panels.desktop.selectedDesktopDisplayId==='two'&&!settingsFixture.displays.displays[1].enabled&&document.querySelector('[data-focus-key=desktop-grid-two-8x6]').disabled");
- await check('portrait preview retains its screen ratio without an oversized panel',"(()=>{const r=document.querySelector('.settings-desktop-preview').getBoundingClientRect();return r.height<=299&&Math.abs(r.width/r.height-1080/1920)<.02;})()");
- await field('desktop-padding-two-left','42');await check('portrait measurement retains logical units',"document.querySelector('.settings-desktop-measure[data-edge=left] .settings-desktop-measure-label').textContent==='42 px'");await image('desktop-portrait-measurements');await click('desktop-display-one');await check('per-screen drafts survive display selection',"document.querySelector('[data-focus-key=desktop-padding-one-bottom]').value==='160'");
- await click('desktop-grid-one-8x6');await until(client,"document.querySelector('[data-focus-key=desktop-grid-one-8x6]').getAttribute('aria-pressed')==='true'&&!document.querySelector('[data-focus-key=desktop-apply-one]').disabled");
- await check('grid saves immediately without applying unrelated inset drafts',"settingsFixture.displays.displays[0].preset==='8x6'&&settingsFixture.displays.displays[0].padding.bottom===80&&document.querySelector('[data-focus-key=desktop-padding-one-bottom]').value==='160'&&document.querySelector('.settings-desktop-preview-grid').children.length===48");
- await click('desktop-apply-one');await until(client,"settingsFixture.displays.displays[0].padding.bottom===160&&!document.querySelector('[data-focus-key=desktop-apply-one]').disabled");
- await check('apply saves all four insets atomically for only the selected screen',"JSON.stringify(settingsFixture.displays.displays[0].padding)===JSON.stringify({top:16,right:24,bottom:160,left:24})&&settingsFixture.displays.displays[1].padding.left===0");
- await client.evaluate("settingsFixture.failNextSave()");await field('desktop-padding-one-bottom','1600');await click('desktop-apply-one');await until(client,"!!document.querySelector('.settings-desktop-screen [role=alert]')");
- await check('failed save retains the draft and previous saved values',"document.querySelector('[data-focus-key=desktop-padding-one-bottom]').value==='1600'&&settingsFixture.displays.displays[0].padding.bottom===160&&document.querySelector('.settings-desktop-screen [role=alert]').textContent.includes('留白过大')");
- await click('desktop-reset-one');await until(client,"document.querySelector('[data-focus-key=desktop-padding-one-bottom]').value==='0'");await check('reset clears insets without disabling screen or affecting another draft',"settingsFixture.displays.displays[0].enabled&&Object.values(settingsFixture.displays.displays[0].padding).every(v=>v===0)&&settingsFixture.view.panels.desktop.desktopPaddingDrafts.get('two').left===42");
- await check('reset hides every dimension',"[...document.querySelectorAll('.settings-desktop-measure')].every(n=>n.hidden)");
- await field('desktop-padding-one-top','-1');await client.evaluate('window.callsBefore=settingsFixture.calls.length');await click('desktop-apply-one');await delay(100);await check('invalid input is rejected before IPC',"settingsFixture.calls.length===callsBefore&&!document.querySelector('[data-focus-key=desktop-padding-one-top]').validity.valid");
- await check('invalid draft keeps the saved preview instead of a negative dimension',"document.querySelector('.settings-desktop-measure[data-edge=top]').hidden&&document.querySelector('.settings-desktop-preview-work').style.top==='0%'");
- await field('desktop-padding-one-top','');await click('desktop-display-two');await click('desktop-display-one');await check('empty invalid draft stays empty across screen selection',"document.querySelector('[data-focus-key=desktop-padding-one-top]').value===''");
- await field('desktop-padding-one-top','18');await client.evaluate("settingsFixture.select('display');settingsFixture.select('desktop')");await ready();await check('category switches preserve selection and per-screen drafts',"settingsFixture.view.panels.desktop.selectedDesktopDisplayId==='one'&&document.querySelector('[data-focus-key=desktop-padding-one-top]').value==='18'");
- await client.evaluate("document.querySelector('[data-focus-key=desktop-padding-one-top]').focus();settingsFixture.render()");await ready();await check('asynchronous settings redraw restores the focused input',"document.activeElement.dataset.focusKey==='desktop-padding-one-top'");
- await client.evaluate("document.querySelector('[data-focus-key=desktop-reset-one]').focus();document.querySelector('[data-focus-key=desktop-reset-one]').click()");await until(client,"!document.querySelector('[data-focus-key=desktop-reset-one]').disabled");await check('saving keeps keyboard focus on the action',"document.activeElement.dataset.focusKey==='desktop-reset-one'");
- await client.evaluate("settingsFixture.render()");await ready();await check('reset values do not revive a draft after another settings redraw',"document.querySelector('[data-focus-key=desktop-padding-one-top]').value==='0'&&!settingsFixture.view.panels.desktop.desktopPaddingDrafts.has('one')");
- await check('opening desktop settings and editing padding never shows pin guidance',"!document.body.textContent.includes('右键或长按设备卡片，选择固定到桌面')");
- await click('desktop-display-two');await click('desktop-enabled-two');await until(client,"settingsFixture.displays.displays[1].enabled&&!document.querySelector('[data-focus-key=desktop-enabled-two]').disabled");await check('empty screen activation gives one mouse and touch hint',"[...document.querySelectorAll('.camera-media-toast')].filter(n=>n.textContent.includes('右键或长按设备卡片，选择固定到桌面')).length===1");await check('screen switch saves immediately and keeps draft',"document.querySelector('[data-focus-key=desktop-padding-two-left]').value==='42'");
- await client.evaluate("settingsFixture.loggedOut()");await ready();await check('desktop settings remain usable without Mi Home login',"!document.querySelector('#settings-nav-desktop').disabled&&!!document.querySelector('.settings-desktop-screen')");
- await client.evaluate("settingsFixture.select('mcp')");await check('logged-out MCP shows login state and disables authorization and households',"!document.querySelector('[data-focus-key=assistant-authorize]')&&document.querySelector('.settings-assistant').textContent.includes('请先登录米家')&&[...document.querySelectorAll('.settings-mcp-family input')].every(n=>n.disabled)");await client.evaluate("settingsFixture.select('desktop')");await ready();
- await client.evaluate("settingsFixture.displays.displays.splice(1);settingsFixture.render()");await ready();await check('removed selected display falls back to the first available display',"settingsFixture.view.panels.desktop.selectedDesktopDisplayId==='one'&&document.querySelectorAll('.settings-desktop-display').length===1");
- await client.evaluate("settingsFixture.loggedOut(false)");await ready();
- for(const scale of [1,1.25,1.5,2]){
-  await client.call('Emulation.setDeviceMetricsOverride',{width:720,height:960,deviceScaleFactor:scale,mobile:false});await field('desktop-padding-one-bottom','160');
-  await check(`padding dimensions remain logical pixels at scale ${scale}`,"document.querySelector('.settings-desktop-measure[data-edge=bottom] .settings-desktop-measure-label').textContent==='160 px'&&Math.abs(parseFloat(document.querySelector('.settings-desktop-preview-work').style.bottom)-160/(1440/1.25)*100)<.001");
- }
- await viewport(900,350);await client.evaluate("document.querySelector('[data-focus-key=desktop-reset-one]').focus({preventScroll:true});document.querySelector('.settings-scroll').scrollTop=120;document.querySelector('.settings-sidebar').scrollTop=36;window.savedSettingsScroll={content:document.querySelector('.settings-scroll').scrollTop,sidebar:document.querySelector('.settings-sidebar').scrollTop};settingsFixture.render()");await ready();
- await check('asynchronous redraw preserves content and sidebar scroll positions',"savedSettingsScroll.content>0&&savedSettingsScroll.sidebar>0&&document.querySelector('.settings-scroll').scrollTop===savedSettingsScroll.content&&document.querySelector('.settings-sidebar').scrollTop===savedSettingsScroll.sidebar");
- await check('both overflowing settings panes hide their native scrollbars',`['.settings-scroll','.settings-sidebar'].every(selector=>{
-  const pane=document.querySelector(selector);
-  return pane.scrollHeight>pane.clientHeight&&getComputedStyle(pane).scrollbarWidth==='none'
-    &&getComputedStyle(pane,'::-webkit-scrollbar').display==='none';
- })`);
- await client.call('Input.dispatchMouseEvent',{type:'mouseWheel',x:640,y:160,deltaX:0,deltaY:160});
- await until(client,"document.querySelector('.settings-scroll').scrollTop>savedSettingsScroll.content");
- await check('the settings content still scrolls by mouse wheel',"document.querySelector('.settings-scroll').scrollTop>savedSettingsScroll.content");
- for(const category of ['desktop','mcp'])for(const theme of ['light','dark'])for(const width of [1360,900,720,520,400]){
-  await client.evaluate(`document.documentElement.dataset.theme='${theme}';settingsFixture.select('${category}')`);if(category==='desktop')await ready();else await until(client,"!!document.querySelector('.settings-mcp-layout')");await viewport(width);
-  await check(`${category} ${theme} ${width}px has no horizontal content overflow`,overflow);
-  await check(`${category} ${theme} ${width}px uses the responsive sidebar width`, `Math.round(document.querySelector('.settings-sidebar').getBoundingClientRect().width)===${width<720?56:width<=900?176:220}`);
-  if(width===1360&&theme==='dark')await image(`${category}-dark`);
-  if(width===520&&theme==='light')await image(`${category}-narrow`);
-  if(category==='desktop')await check(`${theme} ${width}px dimensions remain inside the preview gutter`,"(()=>{const d=document.querySelector('.settings-desktop-diagram').getBoundingClientRect();return [...document.querySelectorAll('.settings-desktop-measure:not([hidden]) .settings-desktop-measure-label')].every(n=>{const r=n.getBoundingClientRect();return r.left>=d.left-1&&r.right<=d.right+1&&r.top>=d.top-1&&r.bottom<=d.bottom+1;});})()");
- }
  await click('settings-nav-application');
  await viewport(720,420);
  await check('the settings sidebar shows its labels at exactly 720px',`[...document.querySelectorAll('.settings-sidebar button > span')].every(label=>getComputedStyle(label).display!=='none')`);
@@ -443,43 +204,7 @@ try{
  await client.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
  await client.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
  await check('keyboard activation selects the compact tab and its panel',"document.querySelector('#settings-nav-display').getAttribute('aria-selected')==='true'&&document.querySelector('#settings-panel-display').getAttribute('aria-labelledby')==='settings-nav-display'");
- await check('all automated actions use mocked commands without device writes',"settingsFixture.calls.every(c=>!['set_property','home_card_control','desktop_widget_control','run_action','miot_ask_assistant'].includes(c.command))");
- await client.evaluate("settingsFixture.displays.supported=false;settingsFixture.select('desktop')");await until(client,"document.querySelector('.settings-empty')?.textContent.includes('暂不支持')");await check('unsupported desktop retains its empty state',"document.querySelector('.settings-empty').textContent.includes('暂不支持')");
- await client.evaluate("settingsFixture.displays.supported=true;settingsFixture.displays.displays=[];settingsFixture.render()");await until(client,"document.querySelector('.settings-empty')?.textContent.includes('未检测到')");await check('no displays retains its empty state',"document.querySelector('.settings-empty').textContent.includes('未检测到')");
- await client.evaluate("settingsFixture.select('about');const controller=settingsFixture.controller;controller.acceptUpdate({...controller.data.update,revision:2,state:'available',latestVersion:'1.0.1',notes:'模拟更新内容',supported:true,canDownload:true});");
- await check('about uses the official GitHub mark and a text-only update check',`(()=>{
-  const check=document.querySelector('[data-focus-key=app-update-check]');
-  const mark=document.querySelector('.settings-about-links [data-icon-source=github-octicons]');
-  return check?.textContent==='检查更新'&&!check.querySelector('.icon')
-    &&mark?.closest('button')?.textContent==='GitHub'
-    &&mark.querySelector('image')?.getAttribute('href').includes('github-mark');
- })()`);
- await check('about keeps a collapsed update disclosure and the release history link',`(()=>{
-  const card=document.querySelector('.settings-about-card');
-  const disclosure=card.querySelector('[data-focus-key=app-update-notes]');
-  const notes=document.getElementById(disclosure.getAttribute('aria-controls'));
-  return disclosure.textContent==='版本 1.0.1 更新内容'&&disclosure.getAttribute('aria-expanded')==='false'&&notes.hidden
-    &&!card.textContent.includes('开源许可')&&!!card.querySelector('[data-focus-key=app-update-history]');
- })()`);
- const updateRowAligned=`(()=>{
-  const row=document.querySelector('.settings-about-update-row');
-  const title=row.querySelector('[data-focus-key=app-update-notes]').getBoundingClientRect();
-  const action=row.querySelector('.settings-update-primary').getBoundingClientRect();
-  return title.right<=action.left&&Math.abs((title.top+title.bottom-action.top-action.bottom)/2)<1
-    &&Math.abs(row.getBoundingClientRect().right-action.right)<1&&${overflow};
- })()`;
- await viewport(1360);
- await check('available update is right-aligned beside its title',updateRowAligned);
- await click('app-update-notes');await client.evaluate('settingsFixture.render()');
- await check('opening and redrawing the release notes keeps them open without starting an update',`(()=>{
-  const disclosure=document.querySelector('[data-focus-key=app-update-notes]');
-  const notes=document.getElementById(disclosure.getAttribute('aria-controls'));
-  return disclosure.getAttribute('aria-expanded')==='true'&&!notes.hidden&&notes.textContent==='模拟更新内容'
-    &&notes.getBoundingClientRect().top>=disclosure.getBoundingClientRect().bottom
-    &&!settingsFixture.calls.some(call=>call.command==='start_app_update');
- })()`);
- await check('opening the release notes keeps the update action on the title row',updateRowAligned);
- await click('app-update-notes');
+ await check('all automated actions use mocked commands without device writes',"settingsFixture.calls.every(c=>!['set_property','home_card_control','run_action','miot_ask_assistant'].includes(c.command))");
  const {minWidth,minHeight}=JSON.parse(await readFile(new URL('../src-tauri/tauri.conf.json',import.meta.url),'utf8')).app.windows[0];
  const alignedRows=`(() => {
   const rows=[...document.querySelectorAll('.settings-content .settings-row')];
@@ -502,22 +227,19 @@ try{
    if(width===465)await image(`${category}-minimum-width`);
   }
   await client.evaluate("settingsFixture.select('about')");
-  await check(`the update action remains beside its title at ${width}px/${scale}x`,updateRowAligned);
   await check(`the About header stays together at ${width}px/${scale}x`,`(() => {
    const center=node=>{const {top,height}=node.getBoundingClientRect();return top+height/2;};
    const brand=document.querySelector('.settings-about-brand'),logo=brand.querySelector('.settings-about-logo');
-   const identity=brand.querySelector('.settings-about-identity'),update=document.querySelector('[data-focus-key=app-update-check]');
+   const identity=brand.querySelector('.settings-about-identity');
    const name=identity.querySelector('.settings-about-name');
    const range=document.createRange();range.selectNodeContents(name);
-   return Math.abs(center(logo)-center(identity))<1&&Math.abs(center(brand)-center(update))<1
+   return Math.abs(center(logo)-center(identity))<1
     &&logo.getBoundingClientRect().right<identity.getBoundingClientRect().left&&range.getClientRects().length===1;
   })()`);
-  await check(`the About links share a row and the auto-update label stays with its switch at ${width}px/${scale}x`,`(() => {
+  await check(`the About links share one row at ${width}px/${scale}x`,`(() => {
    const links=[...document.querySelectorAll('.settings-about-link')].map(node=>node.getBoundingClientRect());
-   const label=document.querySelector('.settings-about-auto-check .settings-row-label').getBoundingClientRect();
-   const toggle=document.querySelector('[data-focus-key=app-update-auto]').getBoundingClientRect();
    return links.length===3&&links.every(link=>Math.abs(link.top-links[0].top)<1)
-    &&Math.abs((label.top+label.bottom-toggle.top-toggle.bottom)/2)<1&&label.right<toggle.left&&${overflow};
+    &&${overflow};
   })()`);
   await check(`the About Star banner fits ${width}px/${scale}x`,`(()=>{
    const banner=document.querySelector('.settings-about-promotion');
@@ -529,38 +251,14 @@ try{
   })()`);
   if(width===465)await image('about-minimum-width');
  }
- await click('app-update-download');
- await until(client,"document.querySelector('.settings-update-progress')?.value===1048576");
- await check('the explicit update keeps progress below its disabled action',`(()=>{
-  const action=document.querySelector('[data-focus-key=app-update-download]');
-  const progress=document.querySelector('.settings-update-progress');
-  return action.disabled&&action.textContent==='更新中…'&&progress.max===2097152
-    &&progress.getBoundingClientRect().top>=action.getBoundingClientRect().bottom
-    &&settingsFixture.calls.filter(call=>call.command==='start_app_update').length===1;
- })()`);
- await check('downloading preserves the update row alignment',updateRowAligned);
- await check('install failure is reported once and retry requires an explicit click',`(()=>{
-   const controller=settingsFixture.controller;
-   const status={...controller.data.update,revision:4,state:'error',installFailure:true,canInstall:true,canDownload:false,message:'更新安装未启动，请重试。'};
-   controller.acceptUpdate(status);
-   const toast=document.querySelector('.camera-media-toast');
-   controller.acceptUpdate(status);
-   controller.acceptUpdate({...status,revision:2});
-   const action=document.querySelector('[data-focus-key=app-update-install]');
-   const ok=toast?.textContent===status.message&&toast===document.querySelector('.camera-media-toast')&&
-    action?.textContent==='重试更新'&&!action.disabled&&settingsFixture.calls.filter(c=>c.command==='start_app_update').length===1;
-   toast?.remove();
-   return ok;
- })()`);
- await client.evaluate("settingsFixture.controller.acceptUpdate({...settingsFixture.controller.data.update,revision:5,state:'available',installFailure:false,canInstall:false,canDownload:true,notes:null});");
- await check('an update with no notes still offers the right-aligned action',`(()=>{
-  const row=document.querySelector('.settings-about-update-row');
-  const action=row.querySelector('[data-focus-key=app-update-download]');
-  return row.childElementCount===1&&action.textContent==='立即更新'&&!action.disabled
-    &&Math.abs(row.getBoundingClientRect().right-action.getBoundingClientRect().right)<1;
+ await check('About keeps the version, project links and no application update controls',`(()=>{
+  const card=document.querySelector('.settings-about-card');
+  return card?.textContent.includes('版本 1.0.0')&&card.querySelectorAll('.settings-about-link').length===3
+   &&!card.querySelector('[data-focus-key=app-update-check],[data-focus-key=app-update-download],[data-focus-key=app-update-auto],[data-focus-key=app-update-notes]')
+   &&!!card.querySelector('[data-focus-key=app-update-history]');
  })()`);
  await viewport(1000,650);
- await client.evaluate("document.documentElement.dataset.theme='light';settingsFixture.controller.acceptUpdate({...settingsFixture.controller.data.update,revision:6,state:'idle',latestVersion:null,notes:null,canDownload:false});document.activeElement.blur()");
+ await client.evaluate("document.documentElement.dataset.theme='light';settingsFixture.select('about');document.activeElement.blur()");
  await image('about-star');
  await click('app-project-star');
  await check('the About Star action opens only the existing GitHub project target',
@@ -570,15 +268,13 @@ try{
   "!document.querySelector('.settings-about-promotion')&&document.activeElement.textContent==='GitHub'");
  await client.evaluate("settingsFixture.select('application');settingsFixture.select('about')");
  await check('the same version stays dismissed after returning to About',"!document.querySelector('.settings-about-promotion')");
- await client.evaluate("settingsFixture.controller.acceptUpdate({...settingsFixture.controller.data.update,revision:6,state:'available',latestVersion:'1.0.2'})");
- await check('finding an update does not restore the dismissed Star banner',"!document.querySelector('.settings-about-promotion')");
  await client.evaluate('window.beforeAboutReload=true');
  await client.call('Page.reload');
  await until(client,'!!window.settingsFixture&&!window.beforeAboutReload');
  await client.evaluate("settingsFixture.select('about')");
  await check('the same version stays dismissed after the application page reloads',"!document.querySelector('.settings-about-promotion')");
- await client.evaluate("settingsFixture.controller.acceptUpdate({...settingsFixture.controller.data.update,revision:2,currentVersion:'1.0.1'})");
+ await client.evaluate("settingsFixture.controller.data.update.currentVersion='1.0.1';settingsFixture.render()");
  await check('an installed version change shows the Star banner again',"!!document.querySelector('.settings-about-promotion')");
  await check('no browser exceptions or unhandled promises',"settingsPageErrors.length===0");
  console.log(JSON.stringify({passed:checks.filter(c=>c.passed).length,total:checks.length,output,mockOnly:true}));
-}catch(error){errors.push(String(error));throw error;}finally{await writeFile(`${output}/results.json`,JSON.stringify({checks,errors,mockOnly:true,realDeviceWrites:0,nativeWindowsAcceptance:false},null,2));client.close();}
+}catch(error){errors.push(String(error));throw error;}finally{await writeFile(`${output}/results.json`,JSON.stringify({checks,errors,mockOnly:true,realDeviceWrites:0},null,2));client.close();}

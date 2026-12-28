@@ -36,8 +36,8 @@ export function normalizeHtmlForDigest(html) {
     // Normalize volatile GitHub star and cumulative download counts in GithubStats.
     .replace(/(aria-label="GitHub 星标数 )[0-9,]+(")/g, '$1[count]$2')
     .replace(/(aria-label="GitHub stars )[0-9,]+(")/g, '$1[count]$2')
-    .replace(/(aria-label="GitHub 正式版安装包和便携版累计下载 )[0-9,]+( 次")/g, '$1[count]$2')
-    .replace(/(aria-label="GitHub (?:Windows )?release downloads )[0-9,]+(")/g, '$1[count]$2')
+    .replace(/(aria-label="GitHub 正式版 macOS 安装包累计下载 )[0-9,]+( 次")/g, '$1[count]$2')
+    .replace(/(aria-label="GitHub release downloads )[0-9,]+(")/g, '$1[count]$2')
     .replace(/(<ul class="github-stats"[\s\S]*?<\/ul>)/g, block =>
       block.replace(/<strong>[0-9.,kKmM]+<\/strong>/g, '<strong>[count]</strong>'),
     )

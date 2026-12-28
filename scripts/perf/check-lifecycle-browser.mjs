@@ -119,9 +119,6 @@ async function homeSelection(checks){
    switch(command){
     case 'plugin:event|listen':{const id=++sequence;listeners.set(id,{event:args.event,callback:callbacks.get(args.handler)});return id;}
     case 'plugin:event|unlisten':listeners.delete(args.eventId);return;
-    case 'plugin:device-notifications|take_activation':{
-     const next=window.mockNotification??null;window.mockNotification=null;return next;
-    }
     case 'camera_features':return {qualities:[{id:'sd',label:'标清'}],listen:false,talk:false,ptz:false,playback:false};
     case 'camera_power':return {awake:window.noticeAwake??true,supported:true,writable:false,reason:null};
     case 'desktop_bootstrap':return {reveal:true,startupMonitorTicket:null};
@@ -189,13 +186,13 @@ async function homeSelection(checks){
     case 'home_cards':return {...args,cards:params.has('shared')?sharedDevices.map(device=>({
      did:device.did,kind:'power',selected:false,enabled:true,visible:true,highlight:false,binding:{siid:2,piid:1},
      action:'on',cardType:1,reason:null})):[],statuses:window.fixtureCaption?[{did:washer.did,text:window.fixtureCaption}]:[]};
-    case 'desktop_widget_control':
+    case 'change_home_card':
      if(args.homeId!=='second'||args.did!=='mock-shared-write'||args.confirm)throw Error('Unexpected mocked shared control');
      await new Promise(resolve=>window.rejectSharedWrite=resolve);
      throw {kind:'permissionDenied',message:'mock shared write rejection',retryable:false};
     case 'desktop_resource_snapshot':return {version:1,revision:1,visible:true,refreshMs:10000,monitorBackground:false};
     case 'plugin:window|is_minimized':case 'plugin:window|is_maximized':return false;
-    case 'plugin:window|show':case 'plugin:window|set_theme':case 'plugin:window|set_background_color':case 'desktop_frontend_idle':return;
+    case 'plugin:window|show':case 'plugin:window|set_theme':case 'plugin:window|set_background_color':
     case 'device_ui_resources':throw {kind:'unsupported',message:'Offline fixture',retryable:false};
     default:throw Error('Offline fixture denied '+command);
    }
@@ -251,7 +248,7 @@ async function homeSelection(checks){
  await until(c,`typeof rejectSharedWrite==='function'&&document.querySelector('${sharedShortcut}')?.getAttribute('aria-pressed')==='true'`);
  await c.evaluate('rejectSharedWrite();document.activeElement.blur()');
  await until(c,`document.querySelector('${sharedShortcut}')?.getAttribute('aria-pressed')==='false'`);
- if(await c.evaluate("document.body.textContent.includes('mock shared write rejection')||mockCommands.filter(cmd=>cmd==='desktop_widget_control').length!==1"))
+ if(await c.evaluate("document.body.textContent.includes('mock shared write rejection')||mockCommands.filter(cmd=>cmd==='change_home_card').length!==1"))
   throw Error('shared write rejection did not roll back silently');
  checks.push({name:'only the writable share has a shortcut and a rejected write rolls back silently',passed:true});
  await until(c,"document.querySelector('.home-screen')?.dataset.homeCardsReady==='true'&&typeof pollFixtureInventory==='function'");
@@ -376,31 +373,6 @@ async function homeSelection(checks){
   return settingsDraft===document.querySelector('[data-focus-key=mcp-local-port]')&&settingsDraft.value==='9555'
    &&document.activeElement===settingsDraft&&!mockCommands.includes('change_application_settings');
  })()`);
- await open('notice-camera&account=notice-test','first');
- await c.evaluate("window.mockNotification={homeId:'second',did:'mock-camera',shared:false};emitFixtureEvent('desktop-action','notification')");
- await until(c,"selectedHomes.at(-1)==='second'&&!!document.querySelector('.device-stage video')&&mockCommands.includes('camera_features')",60);
- await record('notification opens a camera in another household without starting a stream',`(async()=>{ ${settle}
-  return mockCommands.includes('device_panel')&&!mockCommands.includes('start_camera')&&!mockCommands.includes('change_camera_power')&&!startupErrors.length;
- })()`);
- const noticePlay="document.querySelector('.camera-video-overlay .camera-retry')";
- await until(c,noticePlay+"?.checkVisibility()&&!"+noticePlay+".disabled");
- await record('first online notification offers manual playback',noticePlay+".textContent==='播放'");
- await c.evaluate("window.mockNotification={home:true};emitFixtureEvent('desktop-action','notification')");
- await until(c,"!document.querySelector('.device-stage video')&&!!document.querySelector('.home-screen')");
- await record('expired notification returns home without playing or navigating', "selectedHomes.at(-1)==='second'&&!mockCommands.includes('start_camera')");
- await c.evaluate("window.mockNotification={homeId:'@shared',did:'mock-camera',shared:true};emitFixtureEvent('desktop-action','notification')");
- await record('revoked shared camera cannot fall back to an owned device with the same identifier',`(async()=>{ ${settle}
-  return !document.querySelector('.device-stage video')&&!!document.querySelector('.home-screen')&&!mockCommands.includes('start_camera');
- })()`);
- await open('notice-camera&account=notice-sleep','first');
- await c.evaluate("window.noticeAwake=false;window.mockNotification={homeId:'second',did:'mock-camera',shared:false};emitFixtureEvent('desktop-action','notification')");
- await until(c,"mockCommands.includes('camera_power')&&document.querySelector('.camera-wake')?.checkVisibility()");
- await c.evaluate("window.noticeAwake=true");
- await until(c,noticePlay+"?.checkVisibility()&&!"+noticePlay+".disabled",60);
- await record('external camera wake still waits for play',noticePlay+".textContent==='播放'&&!mockCommands.includes('start_camera')&&!mockCommands.includes('change_camera_power')");
- await c.evaluate(noticePlay+".click()");
- await until(c,"mockCommands.includes('start_camera')");
- await record('manual play starts exactly one simulated stream', "mockCommands.filter(c=>c==='start_camera').length===1&&!startupErrors.length");
  await open('sensor&restore','second');
  await c.evaluate("document.querySelector('.device-card-open').click()");
  await until(c,"document.querySelector('.sensor-history-card')?.dataset.fetchedAt==='21'&&!!document.querySelector('[data-reading=temperature]')");

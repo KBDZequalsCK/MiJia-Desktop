@@ -884,5 +884,19 @@ try{
  assert.deepEqual(groupedHeader,{shared:true,legacy:true,metrics:['59.3 °C','42 °C'],
   status:['已连接|蓝牙','0 rpm|—'],fullWidth:true,separatorsMatch:true,summary:4});
  checks+=7;
+ const osIcons=await assess(`(async()=>{
+  const {declaredPeripheralDetail}=await import('/src/ui/peripheral-room.ts');
+  const controls=[{id:'layout',label:'键位模式',kind:'enum',options:[{value:0,label:'Windows'},{value:2,label:'macOS'}]}];
+  const view={sections:[{items:[{kind:'choices',controls:['layout'],icons:{0:'windows',2:'macos'}}]}],rules:{}};
+  const observed=new Map([['layout',{value:0}]]);
+  const session={observed,display:id=>observed.get(id)?.value,initialReadComplete:true};
+  const page=declaredPeripheralDetail({id:'os-icons',name:'键位图标',connection:'usb',controls,view},session,()=>{});
+  const win=page.querySelector('[data-focus-key="peripheral-control-layout-0"] .air-choice-symbol svg.peripheral-system-mark');
+  const mac=page.querySelector('[data-focus-key="peripheral-control-layout-2"] .air-choice-symbol svg.peripheral-system-mark');
+  return {windows:win?.getAttribute('viewBox')==='0 0 24 24'&&!!win.querySelector('path')?.getAttribute('d'),
+   macos:mac?.getAttribute('viewBox')==='0 0 16 16'&&!!mac.querySelector('path')?.getAttribute('d')};
+ })()`);
+ assert.deepEqual(osIcons,{windows:true,macos:true});
+ checks+=2;
  console.log(JSON.stringify({checks,transport:'mock plugin and room IPC'}));
 }finally{client.close();}

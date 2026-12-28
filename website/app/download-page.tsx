@@ -4,13 +4,11 @@ import {useEffect, useState} from 'react';
 import snapshot from '../data/github-stats.json';
 import Icon from './site-icon';
 import {siteAsset} from './site-path';
-import {desktopRelease, latestReleaseEndpoint, latestReleasePage, releasesPage, type DesktopRelease, type Download} from './windows-release';
+import {desktopRelease, latestReleaseEndpoint, latestReleasePage, releasesPage, type DesktopRelease, type Download} from './release';
 import './download-page.css';
 
 const systems = [
   {id:'macos', name:'macOS', formats:['dmg','app.tar.gz']},
-  {id:'windows', name:'Windows', formats:['setup.exe','portable.zip']},
-  {id:'linux', name:'Linux', formats:['deb','rpm']},
 ] as const;
 type OS = typeof systems[number]['id'];
 
@@ -54,18 +52,14 @@ function Checksum({file,en}:{file:Download;en:boolean}) {
 
 function PackageRow({format, files, en}:{format:string;files:Download[];en:boolean}) {
   const labels:Record<string,string[]> = {
-    'setup.exe':['安装版 (.exe)','标准安装程序','Installer (.exe)','Standard Windows setup'],
-    'portable.zip':['便携版 (.zip)','免安装，解压即用','Portable (.zip)','Extract and run without installing'],
     dmg:['磁盘映像 (.dmg)','打开后拖入「应用程序」','Disk image (.dmg)','Drag the app into Applications'],
     'app.tar.gz':['应用归档 (.tar.gz)','解压后移到「应用程序」','App archive (.tar.gz)','Extract and move to Applications'],
-    deb:['DEB 包 (.deb)','适用于 Debian、Ubuntu','DEB package (.deb)','For Debian and Ubuntu'],
-    rpm:['RPM 包 (.rpm)','适用于 Fedora、openSUSE','RPM package (.rpm)','For Fedora and openSUSE'],
   };
   if (!files.length) return null;
   const [title, description] = labels[format].slice(en?2:0);
   return <div className="package-row">
     <div>
-      <h3>{title}{(format==='setup.exe'||format==='dmg') && <small>{en?'Recommended':'推荐'}</small>}</h3>
+      <h3>{title}{format==='dmg' && <small>{en?'Recommended':'推荐'}</small>}</h3>
       <p>{description}</p>
     </div>
     <div className="package-options">{files.map(file=>
@@ -80,13 +74,11 @@ function PackageRow({format, files, en}:{format:string;files:Download[];en:boole
 
 export default function DownloadPage({en}:{en:boolean}) {
   const [release, setRelease] = useState<DesktopRelease|null>(snapshot.latestRelease);
-  const [preferred, setPreferred] = useState<OS>('windows');
+  const [preferred] = useState<OS>('macos');
   const [arm, setArm] = useState<boolean>();
   const [choice, setChoice] = useState<OS>();
   useEffect(() => {
     const ua = navigator.userAgent;
-    if (/Macintosh/.test(ua) && navigator.maxTouchPoints < 2) setPreferred('macos');
-    else if (/Linux/.test(ua) && !/Android/.test(ua)) setPreferred('linux');
     if (/aarch64|arm64/i.test(ua)) setArm(true);
     const hints = (navigator as Navigator & {
       userAgentData?:{getHighEntropyValues?:(keys:string[])=>Promise<{architecture?:string}>};
@@ -131,7 +123,7 @@ export default function DownloadPage({en}:{en:boolean}) {
       </a>
     </div>
     {!!available.length && <section aria-labelledby="all-platforms">
-      <h2 id="all-platforms">{en?'All platforms':'全部平台'}</h2>
+      <h2 id="all-platforms">{en?'macOS packages':'macOS 安装包'}</h2>
       <div className="system-options" role="group" aria-labelledby="all-platforms">
         {available.map(os=><button key={os.id} type="button" aria-pressed={os===active}
           aria-controls={'packages-'+os.id} onClick={()=>setChoice(os.id)}>{os.name}</button>)}

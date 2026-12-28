@@ -144,7 +144,7 @@ impl AppState {
     pub(super) async fn large_layout_for_device(&self, home: &str, generation: u64, cloud: &Arc<Cloud>, device: &Device) -> Result<bool> {
         let result = self.home_cards.has_large_layout(&self.specs, device).await;
         let (current_cloud, current_device) = self.device(home, generation, &device.did).await?;
-        if !Arc::ptr_eq(cloud, &current_cloud) || crate::widget_layout::device_fingerprint(device) != crate::widget_layout::device_fingerprint(&current_device) {
+        if !Arc::ptr_eq(cloud, &current_cloud) || crate::device_identity::device_fingerprint(device) != crate::device_identity::device_fingerprint(&current_device) {
             return Err(AppError::stale());
         }
         result
@@ -589,7 +589,7 @@ mod tests {
                     ).await;
                     state.specs = Arc::new(SpecRepository::from_test_metadata(metadata));
                     let device: Device = serde_json::from_value(json!({"did":"fixture","name":"Fixture","model":"fixture.switch","online":true,"roomId":"r","roomName":"r","specType":typ})).unwrap();
-                    let group = format!("switch-group:{}", crate::widget_layout::device_fingerprint(&device));
+                    let group = format!("switch-group:{}", crate::device_identity::device_fingerprint(&device));
                     {
                         let mut inner = state.inner.lock().await;
                         inner.selected = Some("home".into());

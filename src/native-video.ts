@@ -1,8 +1,7 @@
 import type mpegts from 'mpegts.js';
-import {isTauri} from '@tauri-apps/api/core';
-import {cancelMediaFrame,detachSurface,mediaView,requestMediaFrame,type MediaView} from './media-surface';
-import {forceCameraSoftware,PlaybackTrace,type PlayerMode} from './camera-playback-trace';
-import {canUseSoftware,decoderRuntimeMissing,playFailure,systemPlaybackFailure,type PlaybackFailure} from './playback-error';
+import {cancelMediaFrame,mediaView,requestMediaFrame,type MediaView} from './media-surface';
+import {PlaybackTrace,type PlayerMode} from './camera-playback-trace';
+import {playFailure,systemPlaybackFailure,type PlaybackFailure} from './playback-error';
 import {REPLAY_FORWARD_BYTES} from './camera-replay-buffer';
 let engine:typeof mpegts|undefined;
 let loading:Promise<typeof mpegts>|undefined;
@@ -10,10 +9,9 @@ let loading:Promise<typeof mpegts>|undefined;
 export function loadVideoEngine():Promise<typeof mpegts>{
  return loading??=import('mpegts.js').then(module=>engine=module.default).catch(error=>{loading=undefined;throw error;});
 }
-export function nativeVideoSupported():boolean{return isTauri()||!!engine?.isSupported();}
+export function nativeVideoSupported():boolean{return !!engine?.isSupported();}
 
 export interface NativeVideoPlayer {
- readonly waitingForDecoder:boolean;
  readonly canPresent:boolean;
  readonly awaitingFirstFrame:boolean;
  setPresentationHidden(hidden:boolean):void;
@@ -66,7 +64,6 @@ function keepLiveDurationOpen(player:mpegts.Player):void {
 }
 
 export const SYSTEM_FIRST_FRAME_MS=12000;
-export const SOFTWARE_FIRST_FRAME_MS=15000;
 const LIVE_GOP_LIMIT=4*1024*1024;
 
 export class LiveGop {
@@ -93,32 +90,26 @@ export class LiveGop {
  clear():void{this.packets=[];this.size=0;this.gap=true;this.initial=true;}
 }
 
-interface DecoderPreference {software:boolean;startupRetryUsed?:boolean}
 const owners=new WeakMap<HTMLVideoElement,()=>void>();
 let generationSerial=0;
 
-/** A decoder switch only consumes packets already delivered to this lens. */
-export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFailure)=>void,live=true,capacityChanged?:(waiting:boolean)=>void,preview=false,
- preference:DecoderPreference={software:false},reportFailure?:(decoder:PlayerMode,stage:string)=>void,trace=new PlaybackTrace(),holdPresentation?:()=>void):NativeVideoPlayer{
+/** One system MSE player per lens; only consumes packets already delivered to this lens. */
+export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFailure)=>void,live=true,reportFailure?:(decoder:PlayerMode,stage:string)=>void,trace=new PlaybackTrace()):NativeVideoPlayer{
  owners.get(video)?.();
- let system:mpegts.Player|undefined,soft:import('./software-video').CompatVideo|undefined,push:((data:ArrayBuffer)=>void)|undefined;
- let mode:PlayerMode='system',generation=++generationSerial,playSerial=0;
+ let system:mpegts.Player|undefined,push:((data:ArrayBuffer)=>void)|undefined;
+ let mode:PlayerMode='system';
+ const generation=++generationSerial;
+ let playSerial=0;
  trace.enter(mode,generation);
- const enter=(next:PlayerMode)=>{mode=next;trace.enter(mode,generation);};
  let closed=false,hidden=false,wantsPlayback=video.autoplay,presented=false,received=false;
  let resumeTimer:ReturnType<typeof setTimeout>|undefined,resumeAttempts=0;
  const stopResume=()=>{if(resumeTimer!==undefined){clearTimeout(resumeTimer);resumeTimer=undefined;}resumeAttempts=0;};
  let timer:ReturnType<typeof setTimeout>|undefined,frame:number|undefined;
- let waitingForDecoder=false,needsKeyframe=false;
+ let needsKeyframe=false;
  let moveResumePending=false;
  const gop=new LiveGop();
  let replayCache:ArrayBuffer[]=[],replayBytes=0;
  const lifetime=new AbortController();
- const setDecoderWaiting=(waiting:boolean)=>{
-  if(waitingForDecoder===waiting)return;
-  waitingForDecoder=waiting;
-  if(!closed)capacityChanged?.(waiting);
- };
  const clearInput=()=>{gop.clear();replayCache=[];replayBytes=0;};
  const stopWatching=()=>{
   clearTimeout(timer);timer=undefined;
@@ -126,22 +117,20 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
   frame=undefined;
  };
  const arm=()=>{
-  if(closed||hidden||presented||timer!==undefined)return;
-  const current=mode,started=generation;
-  if(current!=='software'&&current!=='keyframe'&&(current!=='system'||!received))return;
+  if(closed||hidden||presented||timer!==undefined||mode!=='system'||!received)return;
+  const started=generation;
   timer=setTimeout(()=>{
-   if(closed||hidden||presented||mode!==current||generation!==started)return;
    timer=undefined;
-   if(current==='system')void fallback('timeout');
-   else fail(current==='keyframe'?'decode':'timeout');
-  },current==='system'?SYSTEM_FIRST_FRAME_MS:SOFTWARE_FIRST_FRAME_MS);
+   if(closed||hidden||presented||mode!=='system'||generation!==started)return;
+   fail('timeout');
+  },SYSTEM_FIRST_FRAME_MS);
  };
  const watch=()=>{
-  if(closed||hidden||presented||frame!==undefined||mode!=='system'&&mode!=='software')return;
+  if(closed||hidden||presented||frame!==undefined||mode!=='system')return;
   const started=generation;
   frame=requestMediaFrame(video,(_now,metadata)=>{
-   if(closed||hidden||started!==generation||mode!=='system'&&mode!=='software')return;
    frame=undefined;
+   if(closed||hidden||started!==generation||mode!=='system')return;
    if(metadata.width<=0||metadata.height<=0||metadata.presentedFrames<=0){watch();return;}
    presented=true;trace.rendered();clearInput();stopWatching();
   });
@@ -153,15 +142,7 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
   replayCache.push(data);replayBytes+=data.byteLength;
  };
  const feed=(data:ArrayBuffer,keyframe?:boolean)=>{
-  if(closed||mode==='failed'||!data.byteLength)return;
-  if(mode==='keyframe'){
-   if(keyframe!==true)return;
-   cache(data,true);void openSoftware();return;
-  }
-  if(soft){
-   if(needsKeyframe&&keyframe===false)return;
-   needsKeyframe=false;void soft.feed(data,keyframe).catch(()=>{});return;
-  }
+  if(closed||mode!=='system'||!data.byteLength)return;
   if(!presented)cache(data,keyframe);
   received=true;arm();
   if(push&&(!needsKeyframe||keyframe!==false)){
@@ -176,11 +157,11 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
  };
  const fail=(kind:PlaybackFailure,stage:string=kind)=>{
   if(closed||mode==='failed')return;
-  reportFailure?.(mode,mode==='keyframe'?'keyframeTimeout':stage);
-  enter('failed');stopWatching();clearInput();setDecoderWaiting(false);error(kind);
+  reportFailure?.('system',stage);
+  mode='failed';trace.enter(mode,generation);stopWatching();clearInput();error(kind);
  };
- // A rejected play promise belongs to the view and decoder generation that
- // issued it. A later fallback may already have rendered on the same element.
+ // A rejected play promise belongs to the view and play request that issued it.
+ // A newer play request on the same element may already have rendered.
  const playCurrent=async(source:MediaView)=>{
   const startedIn=mode,startedGeneration=generation,request=++playSerial;
   const stale=()=>closed||startedIn!==mode||startedGeneration!==generation||
@@ -192,82 +173,32 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
    if(ignored)return;
    const kind=playFailure(issue,source.error?.code);
    if(!kind||kind==='policy')throw issue;
-   if(mode==='system'&&canUseSoftware(kind)){await fallback(kind);return;}
    fail(kind);
    return;
   }
   trace.settled(startedIn,startedGeneration,false,stale());
  };
- const openSoftware=async()=>{
-  const started=++generationSerial;
-  generation=started;enter('opening');presented=false;stopWatching();
-  const current=()=>!closed&&generation===started&&(mode==='opening'||mode==='software');
-  try{
-   const {CompatVideo}=await import('./software-video');if(!current())return;
-   const next=await CompatVideo.open(video,{
-    format:'mpegts',preserveSource:live&&!preview,replay:!live,signal:lifetime.signal,
-    progress:step=>{if(current())trace.worker(step);},
-    error:(_message,kind)=>{if(current())softwareFailure(kind);},
-    capacity:waiting=>{if(current()&&waiting)setDecoderWaiting(true);},
-    yielded:live?()=>{
-     if(!current()||mode!=='software')return;
-     soft=undefined;setDecoderWaiting(true);void openSoftware();
-    }:undefined,
-   });
-   if(!current()){detachSurface(video,next);return;}
-   soft=next;soft.setPresentationHidden(hidden);enter('software');setDecoderWaiting(false);
-   if(!current())return;
-   const pending=live?gop.take():{packets:replayCache,needsKeyframe:false};
-   clearInput();needsKeyframe=pending.needsKeyframe;
-   watch();arm();
-   for(const data of pending.packets){
-    if(!current())return;
-    void next.feed(data).catch(()=>{});
-   }
-   if(!current())return;
-   if(wantsPlayback)await playCurrent(next);else next.pause();
-  }catch(reason){if(current())fail(decoderRuntimeMissing(reason)?'runtime':'start');}
- };
- const softwareFailure=(kind:string)=>{
-  if(live&&mode==='software'&&!presented&&kind==='decodeFailed'&&!preference.startupRetryUsed){
-   // The failing surface releases its worker. Resume on a fresh keyframe in this media session.
-   preference.startupRetryUsed=true;
-   soft=undefined;enter('keyframe');stopWatching();clearInput();arm();
-   return;
-  }
-  fail(kind==='decodeRender'?'render':'decode',kind);
- };
- const fallback=async(reason:PlaybackFailure='unsupported')=>{
-  if(closed||mode!=='system')return;
-  if(!isTauri()){fail(reason);return;}
-  preference.software=true;enter('opening');
-  const rate=video.playbackRate;wantsPlayback||=!video.paused;
-  stopWatching();holdPresentation?.();clearSystem();
-  try{video.removeAttribute('src');video.load();video.playbackRate=rate;}
-  catch{/* A failed system surface must not prevent worker admission. */}
-  await openSoftware();
- };
  const failed=()=>{
   if(closed||mode!=='system')return;
   const kind=systemPlaybackFailure(video.error?.code);
-  if(kind&&canUseSoftware(kind))void fallback(kind);else if(kind)fail(kind);
+  if(kind)fail(kind);
  };
  const destroy=()=>{
   if(closed)return;
   closed=true;lifetime.abort();stopWatching();stopResume();video.removeEventListener('error',failed);
-  clearSystem();if(soft)detachSurface(video,soft);soft=undefined;clearInput();
+  clearSystem();clearInput();
   if(owners.get(video)===destroy)owners.delete(video);
  };
  owners.set(video,destroy);
  video.addEventListener('error',failed);
  try{
-  if(forceCameraSoftware()||preference.software||!engine?.isSupported()||!video.requestVideoFrameCallback)void fallback();
+  if(!engine?.isSupported())fail('unsupported');
   else{
    system=systemVideoPlayer(video,next=>{
     if(closed||mode!=='system')return()=>{};
     // A synchronous demux failure can occur both on first attach and on a later packet.
     const deliver=(packet:ArrayBuffer)=>{
-     try{next(packet);}catch{if(push===deliver)void fallback('format');}
+     try{next(packet);}catch{if(push===deliver)fail('format');}
     };
     push=deliver;
     // The IPC reader can already have delivered a complete batch before MSE
@@ -285,12 +216,12 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
     if(closed||mode!=='system')return;
     const kind=systemPlaybackFailure(video.error?.code);
     if(type===engine?.ErrorTypes.NETWORK_ERROR||kind==='network')fail('network');
-    else if(detail===engine?.ErrorDetails.MEDIA_CODEC_UNSUPPORTED||detail===engine?.ErrorDetails.MEDIA_MSE_ERROR||live)void fallback('format');
-    else fail('format');
+    else if(detail===engine?.ErrorDetails.MEDIA_CODEC_UNSUPPORTED)fail('unsupported');
+    else fail(kind&&kind!=='unsupported'?kind:'format');
    },live);
    if(mode!=='system')clearSystem();else watch();
   }
- }catch{void fallback();}
+ }catch{fail('format');}
  // Calling play() on an ended element restarts it at zero. Live video that
  // reaches the buffered edge must wait or rejoin the newest buffered frame.
  const leaveEnded=():void=>{
@@ -302,7 +233,7 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
  };
  const play=async()=>{
   wantsPlayback=true;
-  if(closed||mode==='opening'||mode==='keyframe'||mode==='failed')return;
+  if(closed||mode!=='system')return;
   leaveEnded();
   await playCurrent(mediaView(video));
  };
@@ -318,7 +249,7 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
  };
  const setPresentationHidden=(value:boolean)=>{
   if(hidden===value)return;
-  hidden=value;soft?.setPresentationHidden(value);
+  hidden=value;
   if(hidden){stopWatching();stopResume();}else{watch();arm();}
  };
  const pause=()=>{if(!closed){wantsPlayback=false;stopResume();++playSerial;mediaView(video).pause();}};
@@ -326,10 +257,10 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
  // example while talk capture or sound output starts. Restore the requested
  // playing state with a bounded retry while the session finishes switching.
  const scheduleResume=(delay:number)=>{
-  if(closed||hidden||!wantsPlayback||resumeAttempts>=20||resumeTimer!==undefined||mode!=='system'&&mode!=='software')return;
+  if(closed||hidden||!wantsPlayback||resumeAttempts>=20||resumeTimer!==undefined||mode!=='system')return;
   resumeTimer=setTimeout(()=>{
    resumeTimer=undefined;
-   if(closed||hidden||!wantsPlayback||mode!=='system'&&mode!=='software')return;
+   if(closed||hidden||!wantsPlayback||mode!=='system')return;
    if(document.visibilityState!=='visible'||!video.isConnected)return;
    if(!video.paused)return;
    resumeAttempts++;
@@ -344,10 +275,10 @@ export function nativeVideoPlayer(video:HTMLVideoElement,error:(kind:PlaybackFai
   },delay);
  };
  const resumeInterrupted=()=>{
-  if(closed||hidden||!wantsPlayback||mode!=='system'&&mode!=='software')return;
+  if(closed||hidden||!wantsPlayback||mode!=='system')return;
   if(document.visibilityState!=='visible'||!video.isConnected)return;
   if(video.paused){resumeAttempts=0;scheduleResume(0);}
  };
  video.addEventListener('pause',resumeInterrupted,{signal:lifetime.signal});
- return {get waitingForDecoder(){return waitingForDecoder;},get canPresent(){return !closed&&(mode==='system'||mode==='software');},get awaitingFirstFrame(){return !presented&&mode!=='failed';},setPresentationHidden,resumeAfterMove,feed,play,pause,destroy};
+ return {get canPresent(){return !closed&&mode==='system';},get awaitingFirstFrame(){return !presented&&mode!=='failed';},setPresentationHidden,resumeAfterMove,feed,play,pause,destroy};
 }

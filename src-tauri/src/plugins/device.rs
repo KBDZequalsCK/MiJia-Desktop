@@ -615,17 +615,11 @@ fn run_until(
     Err(offline())
 }
 
-#[cfg(windows)]
-pub(super) use super::windows::{enumerate, Native};
-
-#[cfg(not(windows))]
 pub(super) fn enumerate() -> Result<Vec<Device>> {
     Ok(Vec::new())
 }
 
-#[cfg(not(windows))]
 pub(super) struct Native;
-#[cfg(not(windows))]
 impl Native {
     pub fn open(_: &Device, _: bool) -> Result<Self> {
         Err(AppError::new(
@@ -635,7 +629,6 @@ impl Native {
         ))
     }
 }
-#[cfg(not(windows))]
 impl Transport for Native {
     fn exchange(
         &mut self,

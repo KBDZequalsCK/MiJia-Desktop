@@ -104,22 +104,3 @@
 
 .camera-replay-actions>.camera-icon-button>svg{background:transparent;border-radius:0}.camera-tool-actions>.camera-icon-button[hidden]{display:none!important}
 .camera-recording-status{position:absolute;z-index:12;right:10px;top:10px;display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:5px;background:#d72b35e8;color:var(--on-color,#fff);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;pointer-events:none}.camera-recording-status:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--surface-card,#fff);flex:none}.camera-recording-status[hidden],.camera-recording-notice[hidden]{display:none!important}.camera-recording-notice{position:absolute;z-index:13;left:50%;bottom:64px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:90%;padding:8px 12px;border-radius:6px;background:#171717df;color:var(--on-color,#fff);font-size:12px;pointer-events:auto;overflow-wrap:anywhere}.camera-recording-notice>button{flex:none;border:0;background:transparent;color:#65d8dc;font:inherit;min-height:30px;padding:0 4px}.camera-icon-button[data-recording=true],.camera-replay-actions>button[aria-pressed=true]{color:#ed3741}
-/* Windows desktop cards hand fullscreen to the ordinary detail player. */
-.desktop-native-fullscreen .camera-widget-expanded {padding:0;background:#000}
-.desktop-native-fullscreen .camera-widget-expanded>.page-camera {
- flex:1;width:100%;height:100%;max-height:none;aspect-ratio:auto;
- border-radius:0;box-shadow:none;background:#000;
-}
-.desktop-native-fullscreen .camera-widget-expanded :is(.device-page-header,.device-page-scroll>:not(.camera-live-card),.camera-live-card>:not(.camera-lens-deck)) {display:none}
-.desktop-native-fullscreen .camera-widget-expanded .device-page-scroll {
- height:100%;padding:0;overflow:hidden;
-}
-.desktop-native-fullscreen .camera-widget-expanded :is(.camera-live-card,.camera-lens-deck) {
- width:100%;height:100%;aspect-ratio:auto;border-radius:0;
-}
-.desktop-native-fullscreen .camera-widget-expanded .camera-lens-deck>[data-primary=true] {
- position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto!important;
-}
-.desktop-native-fullscreen .camera-widget-expanded .camera-lens-deck>[data-primary=false],
-.desktop-native-fullscreen .camera-widget-expanded .camera-lens-swap {display:none}
-.desktop-native-fullscreen .camera-widget-expanded .camera-live-actions {display:grid}

@@ -52,7 +52,6 @@ pub(crate) async fn camera_state<'a>(
 
 async fn finish(id: String, member: Member) {
     member.alive.store(false, Ordering::Release);
-    crate::camera_decode::close_for_gallery(&id);
     crate::camera_card_preview::release_gallery(&id).await;
     member.state.finish_camera_sessions().await;
 }

@@ -47,7 +47,7 @@ export class CameraReplayBuffer {
   this.timestamp=timestamp??this.timestamp;this.elapsed=end;
   this.samples.push({end,bytes});this.bytes+=bytes;return true;
  }
- needsRefill(video:Pick<MediaView,'buffered'|'currentTime'>,software=false):boolean {
-  return this.halted&&(software?this.elapsed-video.currentTime:replayBufferedAhead(video))<=3;
+ needsRefill(video:Pick<MediaView,'buffered'|'currentTime'>):boolean {
+  return this.halted&&replayBufferedAhead(video)<=3;
  }
 }

@@ -7,7 +7,7 @@ export class BackgroundWork {
  get subscribers(){return this.listeners.size;}
 }
 export const backgroundWork=new BackgroundWork();
-export interface ResourceState {version:number;revision:number;visible:boolean;refreshMs:number;visibleCards?:string[];monitorBackground?:boolean}
+export interface ResourceState {version:number;revision:number;visible:boolean;refreshMs:number;monitorBackground?:boolean}
 /** Window coverage and document visibility are not a reason to reset monitor playback. */
 export function monitorInBackground(native:boolean|undefined,windowHidden:boolean,trayBackground:boolean):boolean{
  return native??(windowHidden||trayBackground);

@@ -5,60 +5,13 @@ import {CameraAudio} from './camera-audio';
 import {CameraLensPlayer} from './camera-lens-player';
 import {CameraLensRecovery} from './camera-lens-recovery';
 import {CameraQualityReadings} from './camera-quality-readings';
-import {loadVideoEngine} from './native-video';
-import {mediaSource,mediaView,setMediaContext} from './media-surface';
+import {loadVideoEngine,nativeVideoSupported} from './native-video';
+import {mediaSource,mediaView} from './media-surface';
 import {normalizeError} from './logic';
 import {cameraViewMessage,playbackIssue} from './playback-error';
 import {CAMERA_READ_BATCH,type CameraEvent,type CameraFeatures,type CameraReply} from './camera-types';
 import type {AppError,DeviceContext} from './types';
 import type {CameraCardSource,CameraPreview,CameraPreviewDriver,CameraPreviewView} from './ui/camera-card';
-
-/** Paint the desktop card into a transparent, rounded frame. Video overlays
- * in the transparent native host can bypass the surrounding CSS clip. */
-function desktopFrames(surface:HTMLElement,video:HTMLVideoElement){
- const canvas=document.createElement('canvas');
- canvas.className='camera-card-frame';
- canvas.setAttribute('role','img');
- canvas.setAttribute('aria-label',video.getAttribute('aria-label')??'摄像机实时画面');
- const context=canvas.getContext('2d');
- let width=0,height=0,radius=0,nextPaint=0;
- const measure=()=>{
-  const bounds=surface.getBoundingClientRect();
-  if(bounds.width<=0||bounds.height<=0||surface.clientWidth<=0)return;
-  const scale=Math.min(devicePixelRatio,1280/Math.max(bounds.width,bounds.height));
-  width=Math.max(1,Math.round(bounds.width*scale));height=Math.max(1,Math.round(bounds.height*scale));
-  const logicalRadius=parseFloat(getComputedStyle(surface).getPropertyValue('--home-card-radius'))||20;
-  radius=logicalRadius*width/surface.clientWidth;
- };
- const observer=new ResizeObserver(measure);
- observer.observe(surface);
- return {
-  draw(){
-   if(!context)return false;
-   if(!width||!height)measure();
-   const now=performance.now(),resized=canvas.width!==width||canvas.height!==height;
-   if(!width||!height)return false;
-   if(canvas.isConnected&&!resized&&now<nextPaint)return true;
-   const source=mediaSource(video),[sourceWidth,sourceHeight]=source instanceof HTMLCanvasElement
-    ?[source.width,source.height]:[video.videoWidth,video.videoHeight];
-   if(!sourceWidth||!sourceHeight)return false;
-   if(resized){canvas.width=width;canvas.height=height;}
-   const scale=Math.max(width/sourceWidth,height/sourceHeight);
-   const drawWidth=sourceWidth*scale,drawHeight=sourceHeight*scale;
-   context.clearRect(0,0,width,height);
-   context.save();
-   try{
-    context.beginPath();context.roundRect(0,0,width,height,radius);context.clip();
-    context.drawImage(source,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight);
-   }catch{return false;}
-   finally{context.restore();}
-   if(!canvas.isConnected)surface.append(canvas);
-   nextPaint=Math.max(nextPaint+1000/30,now);
-   return true;
-  },
-  dispose(){observer.disconnect();canvas.remove();canvas.width=canvas.height=0;},
- };
-}
 
 function captureFrame(video?:HTMLVideoElement):HTMLCanvasElement|undefined{
  if(!video)return;
@@ -80,7 +33,6 @@ interface PreviewViewer {
  abort:()=>void;
  audible:boolean;
  player?:CameraLensPlayer;
- desktop?:ReturnType<typeof desktopFrames>;
  deadline?:ReturnType<typeof setTimeout>;
  recoveryDeadline?:ReturnType<typeof setTimeout>;
 }
@@ -112,7 +64,8 @@ class CameraPreviewSession {
  }
 
  private async open(allLenses:boolean,manual:boolean):Promise<OpenedPreview>{
-  await loadVideoEngine().catch(()=>{ /* Existing compatibility decoder is available on desktop. */ });
+  try{await loadVideoEngine();}catch{throw playbackIssue('unsupported');}
+  if(!nativeVideoSupported())throw playbackIssue('unsupported');
   if(this.retired)throw new DOMException('Preview closed','AbortError');
   const result=await invoke<OpenedPreview>('camera_card_preview_open',{id:this.id,...this.source,allLenses,manual});
   if(this.retired){await this.release();throw new DOMException('Preview closed','AbortError');}
@@ -141,9 +94,6 @@ class CameraPreviewSession {
    this.lenses.set(lensId,recovery);
    if(view.manualRetry)recovery.retry();
    const player=new CameraLensPlayer(lensId,()=>{
-    if(viewer.desktop&&!viewer.desktop.draw()){
-     viewer.deadline??=setTimeout(()=>view.fail(playbackIssue('render')),5000);return;
-    }
     clearTimeout(viewer.deadline);viewer.deadline=undefined;
     const size=mediaView(player.video);
     this.attempt.rendered(size.videoWidth,size.videoHeight,lensId);
@@ -168,11 +118,6 @@ class CameraPreviewSession {
    },true,recovery);
    player.setStatusVisible(false);
    viewer.player=player;player.playback.changed=this.attempt.changed;
-   setMediaContext(player.video,()=>({...result.context,previewLeaseId:this.id}));
-   if('widgetId' in this.source){
-    player.viewport.classList.add('camera-card-source');
-    viewer.desktop=desktopFrames(view.surface,player.video);
-   }
    view.surface.append(player.viewport);
    // Native TUTK can try LAN, remote discovery and one bounded HLS start
    // before presenting media. Decoder progress uses its own watchdog.
@@ -183,7 +128,7 @@ class CameraPreviewSession {
     else view.fail(issue);
    },45000);
    if(!this.started){this.started=true;void this.read();}
-   const target='target' in this.source?this.source.target:undefined;
+   const target=this.source.target;
    return {lensId,close:()=>this.unsubscribe(viewer),capture:()=>captureFrame(player.video),
     setSound:enabled=>this.setSound(viewer,enabled),
     quality:()=>({id:this.quality,profiles:this.videoOnly?[]:result.qualities??[],sizes:this.qualityReadings.sizes(lensId)}),
@@ -253,11 +198,11 @@ class CameraPreviewSession {
   for(const {view} of [...this.viewers])failure?view.fail(failure):view.ended();
  }
 
- private detach({view,player,desktop,deadline,recoveryDeadline,abort}:PreviewViewer):void{
+ private detach({view,player,deadline,recoveryDeadline,abort}:PreviewViewer):void{
   clearTimeout(deadline);
   clearTimeout(recoveryDeadline);
   view.signal.removeEventListener('abort',abort);
-  player?.dispose();player?.viewport.remove();desktop?.dispose();
+  player?.dispose();player?.viewport.remove();
  }
 
  private unsubscribe(viewer:PreviewViewer):Promise<void>{

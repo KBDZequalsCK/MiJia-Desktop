@@ -4,7 +4,7 @@ import {useEffect, useRef} from 'react';
 import {siteAsset} from './site-path';
 import Icon from './site-icon';
 import ThemeToggle from './theme-toggle';
-import {repository} from './windows-release';
+import {repository} from './release';
 import './site-header.css';
 
 export type SiteLocale = 'zh-CN' | 'en';

@@ -4,7 +4,7 @@ use super::*;
 pub(super) fn retain_matching_panels(inner: &mut Inner, devices: &[Device]) {
     let binding = |d: &Device| {
         crate::mcp_core::fingerprint(&(
-            crate::widget_layout::device_fingerprint(d),
+            crate::device_identity::device_fingerprint(d),
             &d.firmware_version,
             &d.plugin_version,
             &d.owner_id,

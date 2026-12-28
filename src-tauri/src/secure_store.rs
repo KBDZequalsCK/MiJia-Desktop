@@ -1,7 +1,6 @@
-//! Application secrets use the OS credential store, except on macOS where a
-//! self-signed build cannot keep a Keychain authorization: every read prompts.
-//! There the secrets are owner-only files in the application data directory.
-#[cfg(target_os = "macos")]
+//! Application secrets are owner-only files in the application data directory
+//! because a self-signed build cannot keep a Keychain authorization: every read
+//! prompts.
 mod platform {
     use sha2::{Digest, Sha256};
     use std::io::ErrorKind;
@@ -73,7 +72,4 @@ mod platform {
     }
 }
 
-#[cfg(target_os = "macos")]
 pub(crate) use platform::{Entry, Error};
-#[cfg(not(target_os = "macos"))]
-pub(crate) use keyring::{Entry, Error};

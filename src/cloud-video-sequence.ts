@@ -1,5 +1,5 @@
-import {mediaView,softwareSurface,detachSurface} from './media-surface';
-import {canUseSoftware,decoderRuntimeMissing,playbackMessage,playFailure,systemPlaybackFailure,type PlaybackFailure} from './playback-error';
+import {mediaView} from './media-surface';
+import {playbackMessage,playFailure,systemPlaybackFailure,type PlaybackFailure} from './playback-error';
 
 export interface CloudVideoSession extends VideoSource{parts:readonly number[];container?:'webm'}
 interface VideoAsset{url:string;blob:Blob}
@@ -14,27 +14,24 @@ const cancelled=()=>new DOMException('Cancelled','AbortError');
 const isCancelled=(error:unknown)=>(error as {name?:string}|null)?.name==='AbortError';
 const LIMIT=48*1024*1024;
 
-/** Each part may fall back once, using the same bytes and one playback timeline. */
+/** Cloud parts share one native playback timeline. */
 export class CloudVideoSequence{
  private parts:VideoPart[]=[];private index=0;private controller?:AbortController;
- private task?:Promise<void>;private softwareParts=new Set<number>();
+ private task?:Promise<void>;
  private wantsPlay=false;private failed=false;
  private suspended?:{time:number;rate:number;muted:boolean;paused:boolean};
  private source?:CloudVideoSession;
  private prefetching?:{index:number;task:Promise<ArrayBuffer|undefined>};
- constructor(private video:HTMLVideoElement,private error:(message:string)=>void=()=>{},private capacityChanged?:(waiting:boolean)=>void){
+ constructor(private video:HTMLVideoElement,private error:(message:string)=>void=()=>{}){
   video.addEventListener('ended',()=>{
    if(!this.active||this.suspended||!this.wantsPlay||!mediaView(video).ended)return;
    if(this.index+1>=this.parts.length){this.wantsPlay=false;return;}
    void this.change(this.index+1,0,true).catch(e=>this.report(e));
   });
   video.addEventListener('error',()=>{
-   if(!this.active||this.suspended||this.task||this.failed||softwareSurface(video))return;
+   if(!this.active||this.suspended||this.task||this.failed)return;
    const kind=systemPlaybackFailure(video.error?.code);if(!kind)return;
-   if(this.source?.container!=='webm'&&canUseSoftware(kind)&&!this.softwareParts.has(this.index)){
-    this.softwareParts.add(this.index);
-    void this.change(this.index,Math.max(0,video.currentTime),this.wantsPlay).catch(e=>this.report(e));
-   }else this.report(new MediaFailure(kind));
+   this.report(new MediaFailure(kind));
   });
  }
  get active():boolean{return this.parts.length>0;}
@@ -48,10 +45,10 @@ export class CloudVideoSequence{
  }
  suspend():void{
   if(!this.active||this.suspended)return;
+  if(!this.task){this.pause();return;}
   const view=mediaView(this.video),paused=!this.wantsPlay;
-  if(!softwareSurface(this.video)&&!this.task){this.pause();return;}
   this.suspended={time:this.currentTime,rate:view.playbackRate,muted:view.muted,paused};
-  this.controller?.abort();this.task=undefined;view.pause();detachSurface(this.video);this.resetSource();
+  this.controller?.abort();this.task=undefined;view.pause();this.resetSource();
  }
  async resume():Promise<void>{
   const saved=this.suspended;if(!saved)return;this.suspended=undefined;
@@ -106,7 +103,6 @@ export class CloudVideoSequence{
   if(this.suspended){this.suspended.paused=false;await this.resume();return;}
   const view=mediaView(this.video);
   if(view.ended){await this.change(this.ended?0:this.index+1,0,true);return;}
-  if(softwareSurface(this.video)){await view.play();return;}
   await this.run(this.index,view.currentTime,true,false);
  }
  pause():void{this.wantsPlay=false;if(this.suspended)this.suspended.paused=true;mediaView(this.video).pause();}
@@ -115,7 +111,7 @@ export class CloudVideoSequence{
   if(!this.active||!Number.isFinite(time))return;
   const t=Math.max(0,Math.min(time,this.duration-.001)),index=this.partAt(t);
   if(index<0)return;
-  if(index===this.index&&!this.task&&!this.failed&&!this.softwareParts.has(index)){this.video.currentTime=t-this.parts[index].start;return;}
+  if(index===this.index&&!this.task&&!this.failed){this.video.currentTime=t-this.parts[index].start;return;}
   void this.change(index,t-this.parts[index].start,this.wantsPlay).catch(e=>this.report(e));
  }
  private change(index:number,offset:number,play:boolean,settings?:Pick<Presentation,'rate'|'muted'>):Promise<void>{
@@ -126,19 +122,17 @@ export class CloudVideoSequence{
   const view=mediaView(this.video),state={offset:Math.min(Math.max(0,offset||0),Math.max(0,part.duration-.001)),rate:settings?.rate??view.playbackRate,muted:settings?.muted??view.muted};
   this.controller?.abort();const job=this.controller=new AbortController();
   this.index=index;this.wantsPlay=play;this.failed=false;
-  // Take ownership before switching src: old DOM errors must not start a second fallback.
+  // Take ownership before switching src: old DOM errors must not start a second load.
   const task=Promise.resolve().then(async()=>{
    const signal=job.signal;signal.throwIfAborted();
    if(this.source){
     for(const [i,other] of this.parts.entries())if(i!==index)this.discard(other);
     if(this.prefetching&&this.prefetching.index!==index)this.prefetching=undefined;
-    if(replace){detachSurface(this.video);this.resetSource();}
+    if(replace)this.resetSource();
    }
    const asset=await this.loadAsset(index,part,signal);
-   if(this.softwareParts.has(index)){await this.compatible(part,asset,state,signal);this.prefetch(index+1);return;}
    try{
     if(replace){
-     detachSurface(this.video);
      await this.wait('loadedmetadata',signal,()=>{this.video.src=asset.url;this.video.load();});
      signal.throwIfAborted();this.video.muted=state.muted;this.video.playbackRate=state.rate;this.video.currentTime=state.offset;
     }
@@ -149,62 +143,27 @@ export class CloudVideoSequence{
     if(isCancelled(error)){if(!this.wantsPlay)return;throw error;}
     const kind=error instanceof MediaFailure?error.kind:playFailure(error,this.video.error?.code)??'start';
     if(kind==='policy'){this.wantsPlay=false;return;}
-    // The clip bytes are already local. A native startup timeout can use the same fallback as a codec error.
-    if(this.source?.container==='webm'||kind!=='timeout'&&!canUseSoftware(kind))throw new MediaFailure(kind);
-    this.softwareParts.add(index);
-    if(!replace)state.offset=Math.max(0,Math.min(this.video.currentTime||state.offset,part.duration-.001));
-    await this.compatible(part,asset,state,signal);
+    throw error instanceof MediaFailure?error:new MediaFailure(kind);
    }
    signal.throwIfAborted();this.prefetch(index+1);
   }).catch(error=>{if(job.signal.aborted||this.controller!==job)throw cancelled();throw error;}).finally(()=>{if(this.controller===job)this.task=undefined;});
   this.task=task;return task;
  }
- private wait(event:string,signal:AbortSignal,start:()=>void|Promise<void>,settleOnStart=true):Promise<void>{
+ private wait(event:string,signal:AbortSignal,start:()=>void|Promise<void>):Promise<void>{
   return new Promise((resolve,reject)=>{
    signal.throwIfAborted();
    const done=(error?:unknown)=>{clearTimeout(timer);signal.removeEventListener('abort',abort);this.video.removeEventListener(event,ready);this.video.removeEventListener('error',failed);error===undefined?resolve():reject(error);};
    const ready=()=>done(),failed=()=>done(new MediaFailure(systemPlaybackFailure(this.video.error?.code)??'format')),abort=()=>done(cancelled());
    const timer=setTimeout(()=>done(new MediaFailure('timeout')),15000);
-   signal.addEventListener('abort',abort,{once:true});this.video.addEventListener(event,ready,{once:true});
-   // Once the software surface owns playback, late errors from the old Blob
-   // source must not be mistaken for its worker's status.
-   if(settleOnStart)this.video.addEventListener('error',failed,{once:true});
-   try{const running=start();if(running)void running.then(()=>{if(settleOnStart)done();},done);}catch(error){done(error);}
+   signal.addEventListener('abort',abort,{once:true});this.video.addEventListener(event,ready,{once:true});this.video.addEventListener('error',failed,{once:true});
+   try{const running=start();if(running)void running.then(()=>done(),done);}catch(error){done(error);}
   });
  }
  private resetSource():void{this.video.removeAttribute('src');this.video.load();}
- private async compatible(part:VideoPart,asset:VideoAsset,state:Presentation,signal:AbortSignal):Promise<void>{
-  let surface:Awaited<ReturnType<typeof import('./software-video').CompatVideo.open>>|undefined;
-  const firstFrame=new AbortController(),abortFrame=()=>firstFrame.abort();let openingFailed=false;
-  signal.addEventListener('abort',abortFrame,{once:true});
-  try{
-   const {CompatVideo}=await import('./software-video');signal.throwIfAborted();
-   detachSurface(this.video);this.resetSource();
-   surface=await CompatVideo.open(this.video,{format:'mp4',size:asset.blob.size,offset:state.offset,duration:part.duration,signal,capacity:waiting=>{if(!signal.aborted)this.capacityChanged?.(waiting);},error:()=>{
-    if(signal.aborted)return;
-    if(this.task){openingFailed=true;firstFrame.abort(new MediaFailure('decode'));}else this.report(new MediaFailure('decode'));
-   }});
-   const player=surface,release=()=>detachSurface(this.video,player);
-   signal.addEventListener('abort',release,{once:true});signal.throwIfAborted();
-   player.muted=state.muted;player.playbackRate=state.rate;player.pause();
-   await this.wait('decoded-media-frame',firstFrame.signal,async()=>{
-     for(let offset=0;offset<asset.blob.size;offset+=256*1024){
-      signal.throwIfAborted();const bytes=await asset.blob.slice(offset,offset+256*1024).arrayBuffer();signal.throwIfAborted();await player.feed(bytes);
-     }
-     signal.throwIfAborted();await player.finish();
-    },false);
-   signal.throwIfAborted();if(this.wantsPlay)await player.play();
-  }catch(error){
-   if(surface)detachSurface(this.video,surface);
-   signal.throwIfAborted();if(openingFailed)throw new MediaFailure('decode');
-   if(isCancelled(error)||error instanceof MediaFailure)throw error;
-   throw new MediaFailure(decoderRuntimeMissing(error)?'runtime':surface?'decode':'unsupported');
-  }finally{signal.removeEventListener('abort',abortFrame);}
- }
  dispose():void{
   this.controller?.abort();this.controller=undefined;this.task=undefined;this.suspended=undefined;
   this.source?.close();this.source=undefined;this.prefetching=undefined;
-  const owned=this.parts;this.parts=[];detachSurface(this.video);if(owned.length)this.resetSource();
-  this.softwareParts.clear();for(const part of owned)this.discard(part);this.index=0;this.wantsPlay=this.failed=false;
+  const owned=this.parts;this.parts=[];if(owned.length)this.resetSource();
+  for(const part of owned)this.discard(part);this.index=0;this.wantsPlay=this.failed=false;
  }
 }

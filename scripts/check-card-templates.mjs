@@ -1,4 +1,4 @@
-// Real shared renderers, main App adapter and desktop host; mock transports only.
+// Real shared renderers and main App adapter; mock transports only.
 import{pages,connect,until,delay}from'./perf/cdp.mjs';
 import{writeFile}from'node:fs/promises';
 const c=await connect((await pages(9444))[0]),checks=[];
@@ -10,7 +10,7 @@ const click=async selector=>{const r=await box(selector);await mouse('mousePress
 const card=id=>`[data-device-id="${id}"]`,control=(id,key)=>`${card(id)} [data-control-id="${key}"]`;
 const shortcutSize=id=>c.evaluate(`(()=>{const list=[...document.querySelectorAll('[data-device-id="${id}"] .device-shortcut')].filter(b=>b.getClientRects().length);const b=list[0],i=b.querySelector('.icon');return [list.length,getComputedStyle(b).width,getComputedStyle(i).width,getComputedStyle(i).strokeWidth]})()`);
 const sharedTrackHeight=()=>c.evaluate('Math.abs(document.querySelector("[data-device-id=a] .brightness-slider").getBoundingClientRect().height-document.querySelector("[data-device-id=b] .air-temperature-slider").getBoundingClientRect().height)<0.1');
-const load=async (desktop,missing=false)=>{await c.call('Page.navigate',{url:`http://127.0.0.1:1421/scripts/card-template-fixture.html?${desktop?'desktop=1':''}${missing?'&missing-first=1':''}`});await until(c,'!!window.templateFixture&&document.querySelectorAll(".has-card-template").length===5');await delay(200);};
+const load=async(missing=false)=>{await c.call('Page.navigate',{url:`http://127.0.0.1:1421/scripts/card-template-fixture.html${missing?'?missing-first=1':''}`});await until(c,'!!window.templateFixture&&document.querySelectorAll(".has-card-template").length===5');await delay(200);};
 const cardColors=(powered)=>c.evaluate(`(()=>{
  const light=document.querySelector('[data-device-id=a]'),climate=document.querySelector('[data-device-id=b]');
  const [brightness,temperature]=[light.querySelector('.brightness-slider'),climate.querySelector('.air-temperature-slider')];
@@ -120,10 +120,10 @@ try{
  check('a compact large card fits the caption and complete slider',await c.evaluate('(()=>{const n=document.querySelector("[data-device-id=a]"),r=n.getBoundingClientRect(),heading=n.querySelector(".card-control-slider-heading").getBoundingClientRect(),track=n.querySelector("input").getBoundingClientRect();return n.classList.contains("has-card-template")&&track.bottom<=r.bottom&&heading.top>=n.querySelector(".device-artwork").getBoundingClientRect().bottom&&heading.bottom<=track.top&&track.height===32})()'));
  await load(false);await c.evaluate('window.templateFixture.setValue("a","brightness",null);window.templateFixture.setUnavailable("a","状态未读取")');
  check('temporary failure keeps the last read value visible but noninteractive',await c.evaluate('document.querySelector("[data-device-id=a] input").disabled&&document.querySelector("[data-device-id=a] .card-control-value").textContent==="45%"'));
- for(const desktop of [false,true]){
-  await load(desktop,true);
-  const prefix=desktop?'desktop':'app',field=control('a','brightness');
-  check(`${prefix} missing brightness keeps its disabled track and label`,await c.evaluate(`(()=>{
+ {
+  await load(true);
+  const field=control('a','brightness');
+  check('app missing brightness keeps its disabled track and label',await c.evaluate(`(()=>{
    const card=document.querySelector('${field}'), input=card.querySelector('input');
    window.missingSlider=input;
    return input.disabled && input.dataset.unread==='true' && input.getBoundingClientRect().height>0 &&
@@ -138,13 +138,13 @@ try{
     slider.dispatchEvent(new Event('input',{bubbles:true}));
     slider.dispatchEvent(new Event('change',{bubbles:true}));
   })()`);
-  check(`${prefix} ignores mouse, keyboard and range events while missing`,(await state()).writes.length===writesBefore);
+  check('app ignores mouse, keyboard and range events while missing',(await state()).writes.length===writesBefore);
   await c.evaluate('window.templateFixture.setValue("a","power",true);window.templateFixture.setValue("a","brightness",65)');
   await until(c,`document.querySelector('${field} .card-control-value')?.textContent==='65%'`);
-  check(`${prefix} reuses the track when a reading returns`,await c.evaluate(`document.querySelector('${field} input')===window.missingSlider &&
+  check('app reuses the track when a reading returns',await c.evaluate(`document.querySelector('${field} input')===window.missingSlider &&
     !window.missingSlider.disabled && !window.missingSlider.hasAttribute('data-unread')`));
  }
- await load(false,true);
+ await load(true);
  await c.evaluate('window.templateFixture.compact("c");window.templateFixture.overflow("c")');
  check('insufficient space falls back as a whole instead of clipping buttons',await c.evaluate('!document.querySelector("[data-device-id=c]").classList.contains("has-card-template")&&document.querySelector("[data-device-id=c] .card-template-controls").hidden'));
  await load(false);
@@ -233,124 +233,77 @@ try{
  await c.evaluate('window.templateFixture.detail("rgb",false,false)');
  check('an off light retains the real brightness readout in a gray track',await c.evaluate('(()=>{const n=document.querySelector("#template-detail"),b=n.querySelector(".brightness-slider"),s=getComputedStyle(b);return b.disabled&&n.querySelector(".native-slider-value").textContent==="45%"&&s.backgroundColor==="rgb(244, 244, 244)"&&s.backgroundImage==="none"})()'));
  check('light details never request the removed mode data',await c.evaluate('window.templateFixture.detailTrace().invocations.every(n=>!["light_modes","light_settings","light_favorites"].includes(n))'));
- await load(true);
- await c.evaluate('window.templateFixture.failPassive("a");');
- await until(c,'document.querySelector("[data-device-id=a] input")?.disabled');
- check('desktop preserves its large card and the other device controls after an omitted result',await c.evaluate('document.querySelector("[data-device-id=a]").classList.contains("has-card-template")&&!document.querySelector("[data-device-id=b] [data-control-id=temperature] button:last-child").disabled'));
- await c.evaluate('window.templateFixture.failPassive("a",false)');
- await until(c,'!document.querySelector("[data-device-id=a] input")?.disabled');
- check('desktop shares all five real template renderers',await c.evaluate('document.querySelectorAll(".has-card-template").length===5'));
- check('desktop large brightness and climate tracks have equal height',await sharedTrackHeight());
- const largeDesktopSizes=await Promise.all([shortcutSize('a'),shortcutSize('b')]);
- await c.evaluate('window.templateFixture.setSize("a","medium");window.templateFixture.setSize("b","medium")');await delay(350);
- check('desktop uses the exact medium power button and glyph sizes for large cards',JSON.stringify(await Promise.all([shortcutSize('a'),shortcutSize('b')]))===JSON.stringify(largeDesktopSizes));
- await c.evaluate('window.templateFixture.setSize("a","large");window.templateFixture.setSize("b","large")');await delay(350);
- check('desktop card bounds match the native host placement',await c.evaluate('(()=>{const p=document.querySelector("[data-widget-id=a]"),r=p.getBoundingClientRect(),c=p.querySelector(".device-card").getBoundingClientRect();return Math.abs(r.height-c.height)<1&&Math.abs(r.width-c.width)<1})()'));
- for(const scale of [1,1.25,1.5]){
-  await c.evaluate(`window.templateFixture.projectHost(${scale},400)`);
-  await delay(90);
-  check(`desktop projected ${Math.round(scale*100)}% keeps equal tracks and the temperature buttons inside the card`,await sharedTrackHeight()&&await c.evaluate('(()=>{const n=document.querySelector("[data-device-id=b]"),r=n.getBoundingClientRect();return n.classList.contains("has-card-template")&&[...n.querySelectorAll("[data-control-id=temperature] button")].every(b=>{const box=b.getBoundingClientRect();return !b.disabled&&box.bottom<=r.bottom&&box.right<=r.right})})()'));
- }
- await c.evaluate('window.templateFixture.projectHost(1.5,140)');
- await until(c,'!document.querySelector("[data-device-id=b]").classList.contains("has-card-template")');
- check('desktop falls back when the actual logical width cannot fit the controls',true);
- await c.evaluate('window.templateFixture.projectHost(1,492)');
- await until(c,'Math.abs(document.querySelector("[data-widget-id=b]").getBoundingClientRect().width-492)<1&&document.querySelector("[data-device-id=b]").classList.contains("has-card-template")');
- await until(c,'window.templateFixture.snapshot().regions.length===6');
- check('desktop registers power and slider as separate native control regions',
-  (await state()).regions.find(r=>r.id==='a').regions.map(r=>r.kind).sort().join()==='body,control,shortcut');
- await click(`${control('b','temperature')} button:last-child`);await delay(60);
- check('desktop control uses its widget identity and opaque control identifier',(await state()).writes.at(-1)?.did==='b'&&(await state()).writes.at(-1)?.change.controlId==='temperature');
- check('desktop controls do not open details or trigger legacy power',(await state()).opens===0&&(await state()).legacyWrites===0);
- await c.evaluate('window.desktopInput=document.querySelector("[data-device-id=a] input");window.desktopArt=document.querySelector("[data-device-id=a] .device-artwork");window.templateFixture.setSize("a","small")');await delay(350);await c.evaluate('window.templateFixture.setSize("a","large")');await delay(350);
- check('desktop size animation retains artwork and control identities',await c.evaluate('window.desktopInput===document.querySelector("[data-device-id=a] input")&&window.desktopArt===document.querySelector("[data-device-id=a] .device-artwork")'));
  await c.evaluate('window.templateFixture.setUnavailable("c","只有读取权限")');
  await until(c,'(()=>{const buttons=[...document.querySelectorAll("[data-device-id=c] .card-control button")];return buttons.length>0&&buttons.every(b=>b.disabled)})()');
- check('desktop readonly controls are disabled',await c.evaluate('[...document.querySelectorAll("[data-device-id=c] .card-control button")].every(b=>b.disabled)'));
- await c.call('Page.captureScreenshot',{format:'png'}).then(r=>writeFile('.tools/card-templates-desktop.png',Buffer.from(r.data,'base64')));
+ check('app readonly controls are disabled',await c.evaluate('[...document.querySelectorAll("[data-device-id=c] .card-control button")].every(b=>b.disabled)'));
  check('every request stays in the local mock transport',(await state()).writes.every(w=>w.change.templateId&&w.change.controlId&&!('siid'in w.change)&&!('piid'in w.change)));
  await c.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
  await mouse('mouseMoved',5,5);
- for(const desktop of [false,true]){
-  await c.call('Page.navigate',{url:`http://127.0.0.1:1421/scripts/card-template-fixture.html?mixed=1${desktop?'&desktop=1':''}`});
+ {
+  await c.call('Page.navigate',{url:'http://127.0.0.1:1421/scripts/card-template-fixture.html?mixed=1'});
   await until(c,'!!window.templateFixture&&document.querySelector("[data-device-id=a]")?.classList.contains("has-card-template")');
-  if(desktop){
-   for(const scale of [1,1.25,1.5]){
-    await c.evaluate(`window.templateFixture.projectHost(${scale},492)`);
-    await until(c,`Math.abs(document.querySelector('[data-widget-id=b]').getBoundingClientRect().width-${180*scale})<.5`);
-    check(`desktop mixed cards align power at ${scale*100}%`,aligned(await mixedGeometry('.device-shortcut'),scale));
-    check(`desktop brightness track aligns with both shortcut rows at ${scale*100}%`,await adjustmentGeometry('a'));
-   }
-  }else{
-   const buttons=await mixedGeometry('.device-shortcut');
-   check('app mixed cards align power on the upper small-card centerline',aligned(buttons,1));
-   check('app brightness track matches the power height and aligns with the lower small card',await adjustmentGeometry('a'));
-   await c.evaluate('document.documentElement.dataset.theme="dark"');
-   check('dark mode keeps mixed power-button geometry',aligned(await mixedGeometry('.device-shortcut'),1));
-   await c.evaluate('window.templateFixture.setEditing(true)');
-   const markers=await mixedGeometry('.device-select-indicator');
-   check('app editing markers share the power-button centers across sizes',markers.every((marker,i)=>marker&&near(marker.x,buttons[i].x)&&near(marker.y,buttons[i].y)));
-   await c.evaluate('window.templateFixture.setEditing(false)');
-  }
+  const buttons=await mixedGeometry('.device-shortcut');
+  check('app mixed cards align power on the upper small-card centerline',aligned(buttons,1));
+  check('app brightness track matches the power height and aligns with the lower small card',await adjustmentGeometry('a'));
+  await c.evaluate('document.documentElement.dataset.theme="dark"');
+  check('dark mode keeps mixed power-button geometry',aligned(await mixedGeometry('.device-shortcut'),1));
+  await c.evaluate('window.templateFixture.setEditing(true)');
+  const markers=await mixedGeometry('.device-select-indicator');
+  check('app editing markers share the power-button centers across sizes',markers.every((marker,i)=>marker&&near(marker.x,buttons[i].x)&&near(marker.y,buttons[i].y)));
+  await c.evaluate('window.templateFixture.setEditing(false)');
   await c.evaluate('window.templateFixture.setSize("a","medium");window.templateFixture.setSize("b","large")');
   await until(c,'document.querySelector("[data-device-id=b]").classList.contains("has-card-template")');
-  check(`temperature track and step buttons align in the ${desktop?'desktop':'app'} mixed grid`,await adjustmentGeometry('b'));
-  check(`mixed alignment on the ${desktop?'desktop':'app'} never submits an action`,(await state()).writes.length===0);
+  check('temperature track and step buttons align in the app mixed grid',await adjustmentGeometry('b'));
+  check('mixed alignment on the app never submits an action',(await state()).writes.length===0);
  }
- for(const desktop of [false,true]){
-  await load(desktop);
-  const surface=desktop?'desktop':'app';
-  check(`${surface} keeps the active power, brightness and temperature colors`,await cardColors(true));
-  await c.evaluate('window.templateFixture.setValue("a","power",false);window.templateFixture.setValue("b","power",false)');
-  await until(c,'[...document.querySelectorAll(".brightness-slider,.air-temperature-slider")].every(input=>input.disabled)');
-  check(`${surface} inactive shortcuts use the shared palette and disabled tracks retain their values`,await cardColors(false));
-  await c.evaluate('document.documentElement.dataset.theme="dark"');
-  check(`${surface} dark theme keeps the same inactive control color`,await cardColors(false));
- }
- for(const desktop of [false,true]){
-  const surface=desktop?'desktop':'app';
-  await c.call('Page.navigate',{url:`http://127.0.0.1:1421/scripts/card-template-fixture.html?mixed=1&curtain-position=1${desktop?'&desktop=1':''}`});
-  await until(c,'!!window.templateFixture&&!!document.querySelector("[data-device-id=a] .curtain-slider-input")');
-  await mouse('mouseMoved',5,5);
-  check(`${surface} position-only curtain keeps its original shortcut and shared lower-slot geometry`,
-    await adjustmentGeometry('a')&&await c.evaluate(`(()=>{
-      const n=document.querySelector('[data-device-id=a]');
-      const buttons=[...n.querySelectorAll('.device-shortcut')].filter(b=>b.getClientRects().length);
-      return buttons.length===1&&buttons[0].dataset.shortcutKind==='curtain'&&
-        getComputedStyle(buttons[0]).backgroundColor==='rgb(204, 216, 225)'&&getComputedStyle(buttons[0]).color==='rgb(137, 137, 137)'&&
-        buttons[0].querySelector('.icon').dataset.iconName==='curtain-close'&&
-        n.querySelectorAll('.curtain-slider-panel').length===2&&!n.querySelector('.card-control-slider');
-    })()`));
-  if(!desktop){
-   await c.evaluate('window.templateFixture.curtainDetail()');
-   check('curtain card and detail use matching track structure and active colors',await c.evaluate(`(()=>{
-    const [card,detail]=['[data-device-id=a]','#curtain-detail-fixture'].map(sel=>document.querySelector(sel+' .curtain-slider-track'));
-    return card.innerHTML.split('<input')[0]===detail.innerHTML.split('<input')[0]&&
-     getComputedStyle(card.querySelector('.curtain-slider-panel')).backgroundColor===getComputedStyle(detail.querySelector('.curtain-slider-panel')).backgroundColor;
-   })()`));
-   await c.evaluate('document.querySelector("#curtain-detail-fixture").remove()');
-  }
+ await load();
+ check('app keeps the active power, brightness and temperature colors',await cardColors(true));
+ await c.evaluate('window.templateFixture.setValue("a","power",false);window.templateFixture.setValue("b","power",false)');
+ await until(c,'[...document.querySelectorAll(".brightness-slider,.air-temperature-slider")].every(input=>input.disabled)');
+ check('app inactive shortcuts use the shared palette and disabled tracks retain their values',await cardColors(false));
+ await c.evaluate('document.documentElement.dataset.theme="dark"');
+ check('app dark theme keeps the same inactive control color',await cardColors(false));
+ await c.call('Page.navigate',{url:'http://127.0.0.1:1421/scripts/card-template-fixture.html?mixed=1&curtain-position=1'});
+ await until(c,'!!window.templateFixture&&!!document.querySelector("[data-device-id=a] .curtain-slider-input")');
+ await mouse('mouseMoved',5,5);
+ check('app position-only curtain keeps its original shortcut and shared lower-slot geometry',
+  await adjustmentGeometry('a')&&await c.evaluate(`(()=>{
+    const n=document.querySelector('[data-device-id=a]');
+    const buttons=[...n.querySelectorAll('.device-shortcut')].filter(b=>b.getClientRects().length);
+    return buttons.length===1&&buttons[0].dataset.shortcutKind==='curtain'&&
+      getComputedStyle(buttons[0]).backgroundColor==='rgb(204, 216, 225)'&&getComputedStyle(buttons[0]).color==='rgb(137, 137, 137)'&&
+      buttons[0].querySelector('.icon').dataset.iconName==='curtain-close'&&
+      n.querySelectorAll('.curtain-slider-panel').length===2&&!n.querySelector('.card-control-slider');
+  })()`));
+ await c.evaluate('window.templateFixture.curtainDetail()');
+ check('curtain card and detail use matching track structure and active colors',await c.evaluate(`(()=>{
+  const [card,detail]=['[data-device-id=a]','#curtain-detail-fixture'].map(sel=>document.querySelector(sel+' .curtain-slider-track'));
+  return card.innerHTML.split('<input')[0]===detail.innerHTML.split('<input')[0]&&
+   getComputedStyle(card.querySelector('.curtain-slider-panel')).backgroundColor===getComputedStyle(detail.querySelector('.curtain-slider-panel')).backgroundColor;
+ })()`));
+ await c.evaluate('document.querySelector("#curtain-detail-fixture").remove()');
+ {
   const slider=await box(`${card('a')} .curtain-slider-input`);
   const centre=slider.x+slider.width/2,y=slider.y+slider.height/2;
   await mouse('mousePressed',centre,y,1);await mouse('mouseMoved',slider.x+slider.width-2,y,1);await mouse('mouseReleased',slider.x+slider.width-2,y);
   await until(c,'window.templateFixture.snapshot().writes.length===1');
-  check(`${surface} curtain drag submits exactly one validated position and never opens details`,
-    (await state()).writes[0].change.value===100&&(await state()).opens===0);
+  check('app curtain drag submits exactly one validated position and never opens details',
+   (await state()).writes[0].change.value===100&&(await state()).opens===0);
   await mouse('mousePressed',centre,y,1);
   await c.evaluate('window.dispatchEvent(new Event("blur"))');await mouse('mouseReleased',centre,y);
-  check(`${surface} cancelled curtain drag sends no write and restores the position`,(await state()).writes.length===1&&await c.evaluate('document.querySelector("[data-device-id=a] .curtain-slider-input").value==="100"'));
+  check('app cancelled curtain drag sends no write and restores the position',(await state()).writes.length===1&&await c.evaluate('document.querySelector("[data-device-id=a] .curtain-slider-input").value==="100"'));
   await mouse('mouseMoved',5,5);
   await c.evaluate('document.querySelector("[data-device-id=a] .curtain-slider-input").focus()');
   await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowLeft',code:'ArrowLeft',windowsVirtualKeyCode:37});
   await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowLeft',code:'ArrowLeft',windowsVirtualKeyCode:37});
   await until(c,'window.templateFixture.snapshot().writes.length===2');
-  check(`${surface} curtain slider keeps native keyboard steps`,(await state()).writes[1].change.value===95);
-
-  const side=desktop?'right':'left';
-  await c.call('Page.navigate',{url:`http://127.0.0.1:1421/scripts/card-template-fixture.html?mixed=1&curtain-position=${side}${desktop?'&desktop=1':''}`});
+  check('app curtain slider keeps native keyboard steps',(await state()).writes[1].change.value===95);
+ }
+ for(const side of ['left','right']){
+  await c.call('Page.navigate',{url:`http://127.0.0.1:1421/scripts/card-template-fixture.html?mixed=1&curtain-position=${side}`});
   await until(c,'!!window.templateFixture&&!!document.querySelector("[data-device-id=a] .curtain-slider-input")');
-  check(`${surface} single curtain has one visible panel and keeps the lower-slot track`,await adjustmentGeometry('a')&&await c.evaluate(`(()=>{
+  check(`app single ${side} curtain has one visible panel and keeps the lower-slot track`,await adjustmentGeometry('a')&&await c.evaluate(`(()=>{
     const track=document.querySelector('[data-device-id=a] .curtain-slider-track');
     const panels=[...track.querySelectorAll('.curtain-slider-panel')].filter(node=>node.getClientRects().length);
     return track.dataset.curtainOpening==='single-${side}'&&panels.length===1&&panels[0].classList.contains('curtain-slider-${side}');
@@ -360,29 +313,29 @@ try{
   const [closed,open]=side==='left'?[right,left]:[left,right];
   await mouse('mousePressed',closed,trackY,1);await mouse('mouseMoved',open,trackY,1);await mouse('mouseReleased',open,trackY);
   await until(c,'window.templateFixture.snapshot().writes.length===1');
-  check(`${surface} single curtain opens toward its stack and submits one range write`,(await state()).writes[0].change.value===100&&(await state()).opens===0);
+  check(`app single ${side} curtain opens toward its stack and submits one range write`,(await state()).writes[0].change.value===100&&(await state()).opens===0);
  }
- for(const desktop of [false,true]){
-  const surface=desktop?'desktop':'app',sensor=card('a');
-  await c.call('Page.navigate',{url:`http://127.0.0.1:1421/scripts/card-template-fixture.html?sensor=1${desktop?'&desktop=1':''}`});
+ {
+  const sensor=card('a');
+  await c.call('Page.navigate',{url:'http://127.0.0.1:1421/scripts/card-template-fixture.html?sensor=1'});
   await until(c,`!!document.querySelector('${sensor}.has-template-readings')&&!!document.querySelector('${card('b')} .air-temperature-slider')`);
   const readings=()=>c.evaluate(`[...document.querySelectorAll('${sensor} .card-control[data-control-kind=reading]')].map(
     node=>[node.querySelector('.card-control-value').textContent,node.querySelector('.card-control-reading-source').textContent])`);
   let [temperature,humidity]=await readings();
-  check(`${surface} thermometer displays one decimal and omits the hourly timestamp`,
+  check('app thermometer displays one decimal and omits the hourly timestamp',
     temperature[0]==='23.7℃'&&temperature[1]===''&&humidity[0]==='54.0%'&&humidity[1].includes('云端记录'));
   const row=await box(`${sensor} .card-control-row`),track=await box(`${card('b')} .air-temperature-slider`);
   const bottom=async selector=>{const bounds=await box(selector);return bounds.y+bounds.height;};
-  check(`${surface} thermometer readings have the same bottom inset as the large temperature track`,
+  check('app thermometer readings have the same bottom inset as the large temperature track',
     near(await bottom(sensor)-row.y-row.height,await bottom(card('b'))-track.y-track.height));
   await c.evaluate('templateFixture.sensorReading("live")');
   await until(c,`document.querySelector('${sensor} [data-control-id=temperature] .card-control-value').textContent==='-1.5℃'`);
   [temperature,humidity]=await readings();
-  check(`${surface} a live temperature replaces the historic reading while humidity keeps its own source`,
+  check('app a live temperature replaces the historic reading while humidity keeps its own source',
     temperature[1]===''&&humidity[0]==='54.0%'&&humidity[1].includes('云端记录'));
   await c.evaluate('templateFixture.sensorReading("missing")');
   await until(c,`document.querySelectorAll('${sensor} .card-control-value.reading-unavailable').length===2`);
-  check(`${surface} unavailable channels display dashes and never submit a device command`,
+  check('app unavailable channels display dashes and never submit a device command',
     (await readings()).every(([value,source])=>value==='—'&&!source)&&(await state()).writes.length===0);
  }
  console.log(JSON.stringify(checks));

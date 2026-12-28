@@ -84,7 +84,7 @@ def extract(archive, destination):
 
 def link_feedback(directory):
     """Keep the VPS feedback link on older homepage exports until their next release."""
-    old = 'href="https://github.com/ALittlePandaMan/mijia-desktop/issues"'
+    old = 'href="https://github.com/KBDZequalsCK/MiJia-Desktop/issues"'
     for name, url in [("index.html", "/feedback/"), ("en/index.html", "/feedback/?lang=en")]:
         page = directory / name
         if not page.is_file():

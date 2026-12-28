@@ -1,7 +1,6 @@
 // macOS icons need the artwork inset: the system draws app icons inside a
 // shared optical grid, so a full-bleed master looks oversized in the Dock.
-// One generator owns every platform icon, the Windows installer alias and the
-// provenance record so rebuilding can never mix old and new artwork.
+// One generator owns the macOS application icon and its provenance record.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,23 +53,16 @@ export function generateBrandIcons(repositoryRoot = root) {
 
     const iconRoot = path.join(repositoryRoot, 'src-tauri', 'icons');
     const generated = list(output);
-    if (!generated.includes('icon.icns') || !generated.includes('icon.ico')) {
-      throw Error('The icon generator did not produce the expected platform icons.');
+    for (const name of ['icon.icns', 'icon.png']) {
+      if (!generated.includes(name)) throw Error(`The icon generator did not produce ${name}.`);
     }
-    // Refuse a partial update if a future CLI omits one of our existing formats.
     for (const file of list(iconRoot)) {
-      if (file.startsWith('tray-template') || file === 'mijia.ico') continue;
-      if (!generated.includes(file)) throw Error('Missing existing platform icon: ' + file);
+      if (file !== 'tray-template.png') fs.rmSync(path.join(iconRoot, file), {recursive: true, force: true});
     }
-    for (const file of generated) {
-      const destination = path.join(iconRoot, file);
-      fs.mkdirSync(path.dirname(destination), {recursive: true});
-      fs.copyFileSync(path.join(output, file), destination);
+    for (const name of ['icon.icns', 'icon.png']) {
+      fs.copyFileSync(path.join(output, name), path.join(iconRoot, name));
     }
-    // NSIS reads the installer alias; keep its bytes identical to icon.ico.
-    fs.copyFileSync(path.join(iconRoot, 'icon.ico'), path.join(iconRoot, 'mijia.ico'));
-
-    const files = [...generated, 'mijia.ico'].sort().map(file => {
+    const files = ['icon.icns', 'icon.png'].map(file => {
       const bytes = fs.readFileSync(path.join(iconRoot, file));
       return {path: 'src-tauri/icons/' + file, sha256: hash(bytes), bytes: bytes.length};
     });

@@ -27,10 +27,9 @@ import {encodePicture,redactCanvas} from '../src/ui/feedback-images';
 const root=document.querySelector<HTMLElement>('#fixture')!;
 const log={commands:0,edits:0,opens:0,menus:0,moves:0,max:0,sorts:0,roomMenus:0,roomSorts:0,
   toolClicks:0,full:0,split:0,preview:0,actions:0,changes:0,failures:[] as string[]};
-const noop=async()=>{};
-const bar=mountDesktopFrame({minimize:noop,close:noop,startDragging:async()=>{log.failures.push('unexpected native mouse drag');},
+const bar=mountDesktopFrame({startDragging:async()=>{log.failures.push('unexpected native mouse drag');},
  moveContact:async point=>{if(point.phase==='end')log.moves++;},
- toggleMaximize:async()=>{log.max++;},isMaximized:async()=>false,onResized:async()=>()=>{}});
+ toggleMaximize:async()=>{log.max++;},onResized:async()=>()=>{}});
 window.addEventListener('error',e=>log.failures.push(e.message));
 window.addEventListener('unhandledrejection',e=>log.failures.push(String(e.reason)));
 const style=document.createElement('style');

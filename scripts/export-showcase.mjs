@@ -42,5 +42,5 @@ for(const {path:relative} of previousFiles){
  if(real.startsWith(outputRoot+path.sep)&&fs.statSync(stale).isFile())fs.unlinkSync(stale);
 }
 const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
-fs.writeFileSync(provenance,JSON.stringify({repository:'https://github.com/ALittlePandaMan/mijia-desktop',baseCommit:commit,workingTreeSnapshot:true,entries,files:files.sort((a,b)=>a.path.localeCompare(b.path))},null,2)+'\n');
+fs.writeFileSync(provenance,JSON.stringify({repository:'https://github.com/KBDZequalsCK/MiJia-Desktop',baseCommit:commit,workingTreeSnapshot:true,entries,files:files.sort((a,b)=>a.path.localeCompare(b.path))},null,2)+'\n');
 console.log(`Exported ${files.length} source, style, asset, and license files.`);

@@ -12,5 +12,5 @@ export async function connect(target){
  const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value;};
  return{call,evaluate,invoke:(command,args={})=>evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)},${JSON.stringify(args)})`),close(){fail();ws.close();}};
 }
-export async function main(port=9442){for(let n=0;n<120;n++){try{const target=(await pages(port)).find(t=>!t.url.includes('widget.html'));if(target)return await connect(target);}catch{}await delay(250);}throw Error('Main WebView unavailable');}
+export async function main(port=9442){for(let n=0;n<120;n++){try{const target=(await pages(port))[0];if(target)return await connect(target);}catch{}await delay(250);}throw Error('Main WebView unavailable');}
 export async function until(client,expression,attempts=180){for(let n=0;n<attempts;n++){if(await client.evaluate(expression))return;await delay(200);}throw Error(`Condition not reached: ${expression}`);}

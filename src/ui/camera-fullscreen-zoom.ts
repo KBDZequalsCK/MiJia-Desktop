@@ -1,4 +1,4 @@
-import {hasMediaFrame,mediaView,softwareSurface} from '../media-surface';
+import {hasMediaFrame,mediaView} from '../media-surface';
 import './camera-fullscreen-zoom.css';
 import {directInput} from './touch-input';
 import {anchored,touchTransform} from './touch-transform';
@@ -81,8 +81,8 @@ export class CameraFullscreenZoom {
   const {clientWidth:width,clientHeight:height}=view;
   const bounds=view.getBoundingClientRect();
   if(!width||!height||!bounds.width||!bounds.height)return;
-  const media=mediaView(video),visual=softwareSurface(video)?.canvas??video;
-  const fit=getComputedStyle(visual).objectFit==='cover'?Math.max:Math.min;
+  const media=mediaView(video);
+  const fit=getComputedStyle(video).objectFit==='cover'?Math.max:Math.min;
   const ratio=fit(width/media.videoWidth,height/media.videoHeight);
   return {width,height,bounds,pictureWidth:media.videoWidth*ratio,pictureHeight:media.videoHeight*ratio};
  }

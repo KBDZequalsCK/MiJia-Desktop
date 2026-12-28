@@ -1,6 +1,5 @@
 use crate::{
     camera::{self, media_control::Operation, Event},
-    desktop_widgets::Widgets,
     error::{AppError, Result},
     state::AppState,
 };
@@ -48,7 +47,6 @@ struct PreviewSession {
 
 struct Preview {
     owner: String,
-    pin: Option<crate::widget_layout::Pin>,
     target: Target,
     state: AppState,
     session: OnceCell<PreviewSession>,
@@ -100,30 +98,16 @@ fn find(owner: &str, id: &str) -> Result<Arc<Preview>> {
 }
 
 async fn validate(app: &AppHandle, preview: &Preview) -> Result<()> {
-    let window = app
+    let _window = app
         .get_webview_window(&preview.owner)
         .ok_or_else(AppError::stale)?;
     if !preview.alive.load(Ordering::Acquire) {
         return Err(AppError::stale());
     }
-    if let Some(old) = &preview.pin {
-        let widgets = app.state::<Arc<Widgets>>();
-        let pin = widgets.pin_for_window(&window, Some(&old.id))?;
-        if pin.geometry.size != crate::preferences::CardSize::Large
-            || pin.scope != old.scope
-            || pin.home_id != old.home_id
-            || pin.did != old.did
-            || pin.fingerprint != old.fingerprint
-        {
-            return Err(AppError::stale());
-        }
-        widgets.check_scope(&pin.scope).await?;
-    } else {
-        let parent = crate::camera_gallery::camera_state(app, &preview.owner, preview.target.gallery_id.as_deref()).await?;
-        let (home, generation) = parent.context_identity().await?;
-        if home != preview.target.home_id || generation != preview.target.generation {
-            return Err(AppError::stale());
-        }
+    let parent = crate::camera_gallery::camera_state(app, &preview.owner, preview.target.gallery_id.as_deref()).await?;
+    let (home, generation) = parent.context_identity().await?;
+    if home != preview.target.home_id || generation != preview.target.generation {
+        return Err(AppError::stale());
     }
     preview.state.sync_detached_monitor_login().await
 }
@@ -134,7 +118,6 @@ async fn release(id: &str, preview: &Preview) {
     preview
         .cleanup
         .get_or_init(|| async {
-            crate::camera_decode::close_for_preview(id);
             preview.state.finish_camera_sessions().await;
         })
         .await;
@@ -176,31 +159,11 @@ pub(crate) async fn feedback_member(app:&AppHandle, owner:&str, id:&str, target:
     preview.state.device(&target.home_id,target.generation,&target.did).await
 }
 
-pub(crate) async fn decoder_admission(
-    app: &AppHandle,
-    owner: &str,
-    id: &str,
-    target: &Target,
-) -> Result<(usize, usize)> {
-    let preview = find(owner, id)?;
-    if &preview.target != target {
-        return Err(AppError::stale());
-    }
-    let session = preview.session.get().ok_or_else(AppError::stale)?;
-    validate(app, &preview).await?;
-    let identity = preview
-        .state
-        .validate_camera_decoder(&target.home_id, target.generation, &target.did)
-        .await?;
-    Ok((identity, session.lens_ids.len()))
-}
-
 #[tauri::command]
 pub(crate) async fn camera_card_preview_open(
     window: WebviewWindow,
     id: String,
     target: Option<Target>,
-    widget_id: Option<String>,
     all_lenses: Option<bool>,
     manual: Option<bool>,
 ) -> Result<Opened> {
@@ -209,9 +172,8 @@ pub(crate) async fn camera_card_preview_open(
     }
     let app = window.app_handle();
     let root = app.state::<AppState>();
-    let widgets = app.state::<Arc<Widgets>>();
-    let (parent, target, pin) = match (window.label(), target, widget_id) {
-        ("main", Some(target), None) => {
+    let (parent, target) = match (window.label(), target) {
+        ("main", Some(target)) => {
             let media = crate::camera_gallery::camera_state(app, "main", target.gallery_id.as_deref()).await?;
             let (home, generation) = media.context_identity().await?;
             if home != target.home_id || generation != target.generation {
@@ -221,23 +183,7 @@ pub(crate) async fn camera_card_preview_open(
                 crate::detached_monitor::MediaState::Detached(state) => Some(state),
                 crate::detached_monitor::MediaState::Main(_) => None,
             };
-            (parent, target, None)
-        }
-        (owner, None, Some(widget_id)) if owner.starts_with("widget-") => {
-            let pin = widgets.pin_for_window(&window, Some(&widget_id))?;
-            if pin.geometry.size != crate::preferences::CardSize::Large {
-                return Err(AppError::stale());
-            }
-            widgets.check_scope(&pin.scope).await?;
-            let parent = widgets.context(&pin.scope, &pin.home_id).await?;
-            let (home_id, generation) = parent.context_identity().await?;
-            let target = Target {
-                home_id,
-                generation,
-                did: pin.did.clone(),
-                gallery_id: None,
-            };
-            (Some(parent), target, Some(pin))
+            (parent, target)
         }
         _ => return Err(AppError::stale()),
     };
@@ -249,12 +195,6 @@ pub(crate) async fn camera_card_preview_open(
         .find(|d| d.did == target.did)
         .filter(crate::monitor::eligible)
         .ok_or_else(AppError::stale)?;
-    if pin
-        .as_ref()
-        .is_some_and(|p| p.fingerprint != crate::widget_layout::device_fingerprint(&device))
-    {
-        return Err(AppError::stale());
-    }
     if !device.online {
         return Err(AppError::new("cameraOffline", "设备离线", true));
     }
@@ -264,7 +204,6 @@ pub(crate) async fn camera_card_preview_open(
         .await?;
     let preview = Arc::new(Preview {
         owner: window.label().into(),
-        pin,
         target: target.clone(),
         state,
         alive,
@@ -278,9 +217,7 @@ pub(crate) async fn camera_card_preview_open(
         let mut registry = registry().lock().unwrap();
         // Check and register together with the detail's reservation. The
         // detail has exclusive admission while any old preview is draining.
-        if registry.opening_details.contains(&target.did)
-            || preview.pin.is_some() && root.current_media_owner(&target.did).as_deref() == Some("main")
-        {
+        if registry.opening_details.contains(&target.did) {
             return Err(preview_released());
         }
         let previews = &mut registry.previews;
@@ -312,7 +249,7 @@ pub(crate) async fn camera_card_preview_open(
         .map_or(0, |lens| lens.id);
     let mut lens_ids = vec![main];
     // The gallery requests the other verified lens on the same session.
-    if preview.pin.is_none() && all_lenses == Some(true) {
+    if all_lenses == Some(true) {
         if let Some(other) = lenses.iter().find(|lens| lens.id != main) {
             lens_ids.push(other.id);
         }
@@ -418,7 +355,7 @@ pub(crate) async fn camera_card_preview_read(
 #[tauri::command]
 pub(crate) async fn camera_card_preview_adopt(window: WebviewWindow, id: String, target: Target) -> Result<String> {
     let preview = find(window.label(), &id)?;
-    if window.label() != "main" || preview.pin.is_some() || preview.target != target {
+    if window.label() != "main" || preview.target != target {
         return Err(AppError::stale());
     }
     let app = window.app_handle();

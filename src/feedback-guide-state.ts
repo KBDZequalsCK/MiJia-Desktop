@@ -10,7 +10,6 @@ export const GUIDE_SCREENS = ['home', 'accountMenu', 'settings', 'about'] as con
 export interface GuideContext {
   version?: string;
   login?: number;
-  updateCleared: boolean;
   foreground: boolean;
   screen: typeof GUIDE_SCREENS[number] | 'busy';
 }
@@ -26,7 +25,7 @@ export class FeedbackGuideState {
 
   canStart(context: GuideContext): boolean {
     return !this.active && this.completed === false && context.login !== undefined
-      && context.login !== this.interruptedLogin && context.updateCleared && context.foreground
+      && context.login !== this.interruptedLogin && context.foreground
       && context.screen === 'home' && feedbackGuideVersionEligible(context.version);
   }
 
@@ -38,7 +37,7 @@ export class FeedbackGuideState {
 
   current(context: GuideContext): boolean {
     const active = this.active;
-    return !!active && active.login === context.login && context.updateCleared && context.foreground
+    return !!active && active.login === context.login && context.foreground
       && context.screen === GUIDE_SCREENS[active.step];
   }
 

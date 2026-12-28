@@ -7,7 +7,7 @@ import type {SiteLocale} from './site-header';
 import Icon from './site-icon';
 import {slugs, topic, type Slug} from './topics';
 import {releaseNotes} from './notes';
-import {releasesPage} from './windows-release';
+import {releasesPage} from './release';
 import ArticleShell from './article-shell';
 import './article.css';
 

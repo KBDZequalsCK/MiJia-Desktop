@@ -42,12 +42,12 @@ it('projects both decoders without identity, free text or optimistic first frame
  source.mark('authenticated');source.mark('firstMedia');source.format('hevc',16000);
  source.observeTransport({transport:'udp',route:'relay',protocolId:1,legacyMode:'signed',networkPackets:74});
  source.playback.enter('system',1);
- secondary.enter('software',2);
- secondary.worker('frame');
+ secondary.enter('system',2);
+ secondary.rendered();
  secondary.settled('system',1,true,true);
  source.fail({message:'CANARY IP 192.0.2.1 token=secret https://example.invalid',kind:'videoDecode',retryable:true},10);
  expect(source.feedback(secondary)).toMatchObject({branch:'legacy',protocol:1,legacyAuth:'signed',
-  playback:{framePresented:false},secondaryPlayback:{framePresented:false,ffmpegFrame:true,ignoredCallbacks:1}});
+  playback:{framePresented:false},secondaryPlayback:{framePresented:true,ignoredCallbacks:1}});
  source.rendered(640,360,0);
  expect(source.feedback(secondary)).toMatchObject({kind:'videoDecode'});
  expect(JSON.stringify(source.feedback(secondary))).not.toMatch(/identities|CANARY|summary|192\.0|example.invalid|secret/);

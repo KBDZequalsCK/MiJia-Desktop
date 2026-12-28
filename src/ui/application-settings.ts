@@ -1,9 +1,8 @@
-import {windowsClient} from '../platform';
 import {checkbox,statusBadge} from '../ui-kit/controls/form';
 import {dropdownSelect} from './dropdown';
 import {isTauri} from '@tauri-apps/api/core';
 import {api} from '../api';
-import type {ApplicationSettingsView,AppUpdateStatus,DesktopOptions} from '../application-settings';
+import type {ApplicationSettingsView,DesktopOptions} from '../application-settings';
 import {mcpHomeSelected,selectMcpHome} from '../application-settings';
 import {SHARED_DEVICES_HOME_ID,type Home} from '../types';
 import type {SettingsPanelState} from './settings-page';
@@ -13,136 +12,37 @@ import {settingsContentIcon,settingsCopy,settingsGroup,settingsSwitch} from './s
 import appIconUrl from '../assets/brand/app-icon-blue.svg?url';
 import './settings-mcp.css';
 import {showToast} from './toast';
-import {updateCheckMessage} from '../update-feedback';
 import {AssistantAuthorizationController} from '../assistant-authorization';
 import {assistantAuthorization} from './assistant-authorization';
 
-const UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 const STAR_DISMISSAL_KEY = 'mijia.about.star-dismissed.';
 
 export class ApplicationSettingsController{
  data?:ApplicationSettingsView;private queue=Promise.resolve();private version=0;private pending=0;private error='';
   constructor(private changed:()=>void,private feedback?:()=>void){}
  private readonly assistant=new AssistantAuthorizationController(api,()=>this.changed(),message=>showToast(document.body,message,false));
- private updateBusy=false;private updateError='';private aboutNotesOpen=false;
  private disposed=false;
- private automaticCheck?:ReturnType<typeof setInterval>;
- private notifiedVersion?:string;
- private installFailureRevision=-1;
- private reportInstallFailure(status:AppUpdateStatus){
-  if(this.disposed||!status.installFailure||status.state!=='error'||status.revision<=this.installFailureRevision)return;
-  this.installFailureRevision=status.revision;
-  showToast(document.body,status.message,false);
- }
  private dismissedStarVersions=new Set<string>();
  get saving():boolean{return this.pending>0;}
 
  dispose():void{
   this.disposed=true;
   ++this.version;
-  clearInterval(this.automaticCheck);
-  this.automaticCheck=undefined;
- }
- private syncAutomaticCheck():void{
-  if(this.disposed||!this.data?.desktopOptions.autoCheckUpdates||!this.data.update.supported){
-   clearInterval(this.automaticCheck);
-   this.automaticCheck=undefined;
-   return;
-  }
-  if(this.automaticCheck!==undefined)return;
-  this.automaticCheck=setInterval(()=>{void this.checkUpdate(true);},UPDATE_CHECK_INTERVAL);
-  void this.checkUpdate(true);
- }
- private async checkUpdate(automatic=false):Promise<void>{
-  const timer=this.automaticCheck;
-  if(this.disposed||this.updateBusy||automatic&&timer===undefined)return;
-  if(['checking','downloading','ready','installing'].includes(this.data?.update.state??''))return;
-  this.updateBusy=true;
-  this.updateError='';
-  this.changed();
-  try{
-   const status=await api.checkAppUpdate();
-   if(this.disposed||status.revision<(this.data?.update.revision??0))return;
-   this.acceptUpdate(status,false);
-   if(automatic&&(timer!==this.automaticCheck||status.state!=='available'||status.latestVersion===this.notifiedVersion))return;
-   const message=updateCheckMessage(status);
-   if(message){
-    if(status.state==='available'&&status.latestVersion)this.notifiedVersion=status.latestVersion;
-    showToast(document.body,message,status.state!=='error');
-   }
-  }catch{
-   if(!automatic&&!this.disposed)showToast(document.body,'检查更新失败，请重试。',false);
-  }finally{
-   this.updateBusy=false;
-   if(!this.disposed)this.changed();
-  }
- }
-
- acceptUpdate(status:AppUpdateStatus,notify=true):void{if(this.data&&status.revision>=this.data.update.revision){this.data.update=status;this.reportInstallFailure(status);if(status.state!=='error')this.updateError='';if(notify)this.changed();}}
- private async updateAction(operation:()=>Promise<AppUpdateStatus|void>):Promise<void>{
-  if(this.updateBusy)return;this.updateBusy=true;this.updateError='';this.changed();
-  try{const status=await operation();if(status)this.acceptUpdate(status,false);}
-  catch(error){this.updateError=typeof error==='object'&&error&&'message' in error?String(error.message):'更新操作未完成，请重试。';}
-  finally{this.updateBusy=false;this.changed();}
  }
  private aboutCard():HTMLElement{
-  const status=this.data!.update,card=element('section','settings-card settings-about-card');
-  const busy=this.updateBusy||['checking','downloading','ready','installing'].includes(status.state);
+  const version=this.data!.update.currentVersion,card=element('section','settings-card settings-about-card');
   const logo=element('img','settings-about-logo');logo.src=appIconUrl;logo.alt='';logo.draggable=false;
-  const identity=element('div','settings-about-identity',element('h2','settings-about-name','米家Desktop'),element('p','settings-about-version',`版本 ${status.currentVersion}`));
-  const check=button(status.state==='checking'?'检查中…':'检查更新','settings-action settings-about-button',()=>{void this.checkUpdate();});
-  check.dataset.focusKey='app-update-check';check.disabled=busy||!status.supported;
-  card.append(element('header','settings-about-header',element('div','settings-about-brand',logo,identity),windowsClient&&check));
-  const result=element('div','settings-update-result');result.dataset.state=this.updateError?'error':status.state;result.setAttribute('role','status');result.setAttribute('aria-live','polite');
-  if(this.updateError||['downloading','ready','installing'].includes(status.state))result.append(element('span','settings-update-message',this.updateError||status.message));
-  result.hidden=!result.childElementCount&&status.state!=='downloading';
-  if(status.state==='downloading'){
-   const progress=element('progress','settings-update-progress');progress.setAttribute('aria-label','更新下载进度');
-   if(status.totalBytes){progress.max=status.totalBytes;progress.value=Math.min(status.downloadedBytes,status.totalBytes);}
-   result.append(progress,element('small','settings-update-checked',`${(status.downloadedBytes/1048576).toFixed(1)} MB${status.totalBytes?` / ${(status.totalBytes/1048576).toFixed(1)} MB`:''}`));
-  }
-  const updateRow=element('div','settings-about-update-row');
-  let notes:HTMLParagraphElement|undefined;
-  if(status.notes&&status.latestVersion&&status.latestVersion!==status.currentVersion){
-   const content=element('p','settings-update-notes',status.notes.slice(0,16000));
-   content.id='settings-update-notes';
-   content.hidden=!this.aboutNotesOpen;
-   const disclosure=button(`版本 ${status.latestVersion} 更新内容`,'settings-update-disclosure',()=>{
-    this.aboutNotesOpen=!this.aboutNotesOpen;
-    content.hidden=!this.aboutNotesOpen;
-    disclosure.setAttribute('aria-expanded',String(this.aboutNotesOpen));
-   });
-   disclosure.prepend(icon('chevron','settings-disclosure-arrow'));
-   disclosure.dataset.focusKey='app-update-notes';
-   disclosure.setAttribute('aria-controls',content.id);
-   disclosure.setAttribute('aria-expanded',String(this.aboutNotesOpen));
-   updateRow.append(disclosure);
-   notes=content;
-  }
-  if(status.canInstall||status.canDownload){
-   let label='立即更新';
-   if(status.canInstall||status.state==='downloading')label='更新中…';
-   if(status.canInstall&&status.state==='error')label='重试更新';
-   const action=button(label,'settings-action settings-about-button settings-update-primary ui-panel-primary',()=>{void this.updateAction(()=>api.startAppUpdate());});
-   action.dataset.focusKey=status.canInstall?'app-update-install':'app-update-download';
-   action.disabled=busy;
-   updateRow.append(action);
-  }
-  if(updateRow.childElementCount||!result.hidden){
-   card.append(element('div','settings-about-update',updateRow.childElementCount>0&&updateRow,!result.hidden&&result,notes));
-  }
+  const identity=element('div','settings-about-identity',element('h2','settings-about-name','米家Desktop'),element('p','settings-about-version',`版本 ${version}`));
+  card.append(element('header','settings-about-header',element('div','settings-about-brand',logo,identity)));
   const links=element('div','settings-about-links');
-  const github=button('GitHub','settings-action settings-about-link',()=>{void this.updateAction(()=>api.openAppProject('github'));},'github');
+  const github=button('GitHub','settings-action settings-about-link',()=>{void this.action(()=>api.openAppProject('github'));},'github');
   const feedback=button('问题反馈','settings-action settings-about-link',()=>this.feedback?.(),'info');
   feedback.dataset.focusKey='device-feedback';
   links.append(github,feedback);
-  const history=button('更新日志','settings-action settings-about-link',()=>{void this.updateAction(()=>api.openAppReleaseNotes());});history.prepend(icon('records'));history.dataset.focusKey='app-update-history';links.append(history);
-  const autoCheck=settingsSwitch('自动检查更新',this.data!.desktopOptions.autoCheckUpdates,value=>this.changeDesktopOption('autoCheckUpdates',value));
-  autoCheck.dataset.focusKey='app-update-auto';
-  autoCheck.disabled=!status.supported;
-  card.append(element('footer','settings-about-description',links,
-   windowsClient&&element('div','settings-about-auto-check',settingsCopy('自动检查更新'),autoCheck)));
-  const promotion=this.aboutStar(status.currentVersion,links.querySelector('button'));
+  const history=button('更新日志','settings-action settings-about-link',()=>{void this.action(()=>api.openAppReleaseNotes());});history.prepend(icon('records'));history.dataset.focusKey='app-update-history';links.append(history);
+  card.append(element('footer','settings-about-description',links));
+  if(this.error)card.append(element('p','settings-caption',this.error));
+  const promotion=this.aboutStar(version,links.querySelector('button'));
   if(promotion)card.append(promotion);
   return card;
  }
@@ -154,7 +54,7 @@ export class ApplicationSettingsController{
   const star=element('span','settings-about-star','★');
   star.setAttribute('aria-hidden','true');
   const message=element('p','settings-about-star-text',star,element('span','','如果米家 Desktop 帮到了你，欢迎在 GitHub 点个 Star。'));
-  const open=button('去点 Star','settings-action settings-about-star-link',()=>{void this.updateAction(()=>api.openAppProject('github'));},'github');
+  const open=button('去点 Star','settings-action settings-about-star-link',()=>{void this.action(()=>api.openAppProject('github'));},'github');
   open.dataset.focusKey='app-project-star';
   const dismiss=button('','settings-about-star-close',()=>{
    this.dismissedStarVersions.add(version);
@@ -181,11 +81,9 @@ export class ApplicationSettingsController{
   try{
    const data=await api.applicationSettings();
    if(!current())return;
-   if(this.data&&this.data.update.revision>data.update.revision)data.update=this.data.update;
    if(data.scope!==this.data?.scope){this.assistant.setAccount(data.scope);++this.version;}
    else if(this.data&&this.pending&&!force){data.settings=this.data.settings;data.desktopOptions=this.data.desktopOptions;data.autostart=this.data.autostart;}
-   this.data=data;this.error='';this.reportInstallFailure(data.update);
-   if(!this.pending||force)this.syncAutomaticCheck();
+   this.data=data;this.error='';
   }catch{if(!current())return;this.error='设置不可用';}
   if(!this.disposed&&before!==JSON.stringify([this.data,this.error]))this.changed();
  }
@@ -197,8 +95,7 @@ export class ApplicationSettingsController{
  }
  private queueSave(change:(data:ApplicationSettingsView)=>void,save:(next:ApplicationSettingsView)=>Promise<ApplicationSettingsView>):void{
   if(!this.data)return;const next=structuredClone(this.data);change(next);this.data=next;const version=++this.version;++this.pending;this.changed();
-  if(!next.desktopOptions.autoCheckUpdates)this.syncAutomaticCheck();
-  this.queue=this.queue.catch(()=>{}).then(async()=>{try{const result=await save(next);if(this.version===version){if(this.data&&this.data.update.revision>result.update.revision)result.update=this.data.update;this.data=result;this.error='';this.syncAutomaticCheck();}}catch{if(this.version===version){await this.load(true);this.error='设置未保存';}}finally{--this.pending;}if(!this.disposed)this.changed();});
+  this.queue=this.queue.catch(()=>{}).then(async()=>{try{const result=await save(next);if(this.version===version){this.data=result;this.error='';}}catch{if(this.version===version){await this.load(true);this.error='设置未保存';}}finally{--this.pending;}if(!this.disposed)this.changed();});
  }
  private row(label:string,control:HTMLElement,description=''):HTMLElement{return element('div','settings-row',settingsCopy(label,description),control);}
  private toggle(key:string,label:string,value:boolean,change:(value:boolean)=>void,description=''):HTMLElement{
@@ -227,9 +124,8 @@ export class ApplicationSettingsController{
    [{value:'',label:'选择家庭'},{value:'@all',label:'全屋'},...homes.map(h=>({value:h.id,label:h.name}))],value=>this.save(d=>{d.settings.startupHome=value&&d.scope?(value==='@all'?{scope:d.scope,allHomes:true}:{scope:d.scope,homeId:value}):null;}),'仅在启动后打开监控时生效');
   home.querySelector<HTMLButtonElement>('.settings-select')!.disabled=!settings.startupMonitor;
   startup.append(home);
-  background.append(this.toggle('app-close-tray','关闭后在后台运行',settings.closeToTray,value=>this.save(d=>{d.settings.closeToTray=value;}),'关闭窗口后保留托盘图标与后台服务'),
-   this.toggle('app-awake','全屏监控时保持唤醒',settings.keepAwake,value=>this.save(d=>{d.settings.keepAwake=value;}),'防止电脑在监控过程中自动休眠'));
-  application.append(settingsGroup('启动',startup),settingsGroup('后台与电源',background));
+  background.append(this.toggle('app-close-tray','关闭后在后台运行',settings.closeToTray,value=>this.save(d=>{d.settings.closeToTray=value;}),'关闭窗口后保留菜单栏图标与后台服务'));
+  application.append(settingsGroup('启动',startup),settingsGroup('后台',background));
    if(this.error)application.append(element('p','settings-caption',this.error));return application;
   }
   const mcp=element('div','settings-mcp-layout'),connection=element('section','settings-card settings-mcp-connection');

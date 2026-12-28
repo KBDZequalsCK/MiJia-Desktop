@@ -31,7 +31,7 @@ Upstream targets Windows first, and treats macOS as experimental. This branch ha
 
 Release builds target macOS. The production build provides Intel (x64) and Apple Silicon (arm64) DMG files, each produced by running `bash scripts/build-macos.sh` on a Mac of that architecture.
 
-This branch is published at [KBDZequalsCK/MiJia-Desktop](https://github.com/KBDZequalsCK/MiJia-Desktop). Version 0.1.10 is built from upstream base `c59eb74` and locally signed and verified; it does not include the later commits of upstream's separate v0.1.10 release. The `.dmg` and app archive are generated into local `releases/macos-x64/` by `bash scripts/build-macos.sh` and are not committed.
+This branch is published at [KBDZequalsCK/MiJia-Desktop](https://github.com/KBDZequalsCK/MiJia-Desktop), and the download page lists the packages published for each version. Version 0.1.10 is built from upstream base `c59eb74` and locally signed and verified; it does not include the later commits of upstream's separate v0.1.10 release. The `.dmg` and app archive are generated into local `releases/macos-x64/` by `bash scripts/build-macos.sh`, published as GitHub Release assets, and are not committed. The published `v0.1.10` release currently carries the Intel (x64) build; the Apple silicon (arm64) build appears on the download page once it is published.
 
 Open the app with **right click → Open** the first time: it is signed with a local certificate and is not notarized by Apple.
 
@@ -53,14 +53,14 @@ Artifacts are written to `releases/` in the workspace; no build output stays in 
 
 Device management and scenes, room-based card control, multi-camera monitoring and playback, snapshots and recording, the plugin store and MCP access all come from upstream. For the full feature list, supported devices and plugin documentation, see the upstream repository:
 
-- [Device coverage](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/DEVICE_COVERAGE.md)
-- [Video playback and compatibility](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/VIDEO_PLAYBACK.md)
-- [Plugin development](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/PLUGIN_DEVELOPMENT.md)
-- [MCP](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/MCP.md)
+- [Device coverage](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/DEVICE_COVERAGE.md)
+- [Video playback and compatibility](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/VIDEO_PLAYBACK.md)
+- [Plugin development](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/PLUGIN_DEVELOPMENT.md)
+- [MCP](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/MCP.md)
 
 ## Platform notes
 
-- Windows desktop widgets, native Windows notifications and the bundled FFmpeg software decoder are not included.
+- Requires macOS 12 or later. Live video uses WebKit system decoding.
 - Some H.265 and nonstandard camera streams may not play.
 - In-app updates are not available on macOS; replace the app manually.
 

@@ -31,7 +31,7 @@
 
 发布包以 macOS 为准，正式构建提供 Intel（x64）与 Apple Silicon（arm64）两种 DMG，分别由对应架构的 Mac 运行 `bash scripts/build-macos.sh` 生成。
 
-本分支源码发布于 [KBDZequalsCK/MiJia-Desktop](https://github.com/KBDZequalsCK/MiJia-Desktop)。0.1.10 是基于上游 `c59eb74` 构建并本地签名验证的版本，未合并上游后续 v0.1.10 的提交；`.dmg` 与应用归档由 `bash scripts/build-macos.sh` 生成到本地 `releases/macos-x64/`，不纳入 Git 仓库。
+本分支源码发布于 [KBDZequalsCK/MiJia-Desktop](https://github.com/KBDZequalsCK/MiJia-Desktop)，下载页列出各版本的实际发布包。0.1.10 是基于上游 `c59eb74` 构建并本地签名验证的版本，未合并上游后续 v0.1.10 的提交；`.dmg` 与应用归档由 `bash scripts/build-macos.sh` 生成到本地 `releases/macos-x64/`，再作为 GitHub Release 资产发布，不纳入 Git 仓库。当前已发布的 `v0.1.10` 为 Intel（x64）构建，Apple Silicon（arm64）构建发布后会自动出现在下载页。
 
 首次打开需要**右键 → 打开**：应用使用本地自签名证书，未经 Apple 公证。
 
@@ -53,14 +53,14 @@ bash scripts/build-macos.sh   # 构建 .app 与 .dmg
 
 设备管理与场景、以房间为单位的卡片控制、多路摄像头监控与回看、截图与录像、插件商店、MCP 接入，均沿用上游实现。完整功能说明、设备适配列表与插件开发文档请参阅上游仓库：
 
-- [设备适配](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/DEVICE_COVERAGE.md)
-- [视频播放与兼容性](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/VIDEO_PLAYBACK.md)
-- [插件开发](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/PLUGIN_DEVELOPMENT.md)
-- [MCP 接入](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/docs/MCP.md)
+- [设备适配](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/DEVICE_COVERAGE.md)
+- [视频播放与兼容性](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/VIDEO_PLAYBACK.md)
+- [插件开发](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/PLUGIN_DEVELOPMENT.md)
+- [MCP 接入](https://github.com/KBDZequalsCK/MiJia-Desktop/blob/main/docs/MCP.md)
 
 ## 平台说明
 
-- 不提供 Windows 桌面卡片、Windows 原生通知与内置 FFmpeg 软解回退。
+- 仅支持 macOS 12 及更高版本，实时画面使用 WebKit 系统解码。
 - 部分 H.265 或非常规摄像机流可能无法播放。
 - 应用内更新在 macOS 上不可用，请手动替换应用。
 

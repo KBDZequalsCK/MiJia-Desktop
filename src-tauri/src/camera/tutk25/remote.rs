@@ -414,20 +414,6 @@ impl Connection {
             attempt.connect(socket, &masters.nodes, dialect, &mut network)
         })();
         result.map_err(|e| {
-            // Only on a failed UDP exchange. With no local interface the bounded
-            // Windows reader checks policy only, without probing the camera by ARP.
-            #[cfg(all(windows, not(test)))]
-            if !stop.load(Ordering::Acquire)
-                && network.target_replies == 0
-                && network.health.firewall_enabled.is_none()
-                && network
-                    .remote_probe
-                    .as_ref()
-                    .is_some_and(|p| p.sent > 0 || p.send_errors > 0)
-            {
-                network.health =
-                    super::super::network_health::probe(Ipv4Addr::UNSPECIFIED, None, stop);
-            }
             super::super::connect::tutk_failure(e, network)
         })
     }

@@ -687,9 +687,6 @@ pub(super) fn snapshot(
     raw: Option<&Value>,
     cx: Context,
 ) -> Value {
-    #[cfg(windows)]
-    let build = Some(windows_version::OsVersion::current().build);
-    #[cfg(not(windows))]
     let build: Option<u32> = None;
     let model = if public_model(&d.model) {
         &d.model

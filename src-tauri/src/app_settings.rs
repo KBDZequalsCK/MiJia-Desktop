@@ -220,7 +220,9 @@ impl Store {
     }
     pub fn home_selected(&self, scope: &str, home: &str) -> bool {
         !self
-            .get()
+            .value
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .mcp
             .excluded_homes
             .iter()

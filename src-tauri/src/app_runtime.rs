@@ -13,8 +13,6 @@ use std::sync::{
 use tauri::{Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
-#[cfg(windows)]
-pub(crate) mod startup_migration;
 pub struct Runtime {
     pub settings: Arc<Store>,
     pub mcp: Arc<transport::Manager>,
@@ -24,7 +22,6 @@ pub struct Runtime {
     hidden: AtomicBool,
     silent_startup: bool,
     startup_monitor: Mutex<StartupMonitor>,
-    power: Mutex<Option<PowerRequest>>,
 }
 
 #[derive(Default)]
@@ -62,7 +59,6 @@ impl StartupMonitor {
 }
 impl Runtime {
     pub fn install(app: &tauri::AppHandle) -> Result<()> {
-        crate::desktop_idle::Idle::install(app);
         let settings = Arc::new(Store::new()?);
         let silent_startup = silent_startup(settings.desktop_options(), std::env::args_os().skip(1));
         let mcp = Self::manage(app, settings, silent_startup);
@@ -71,8 +67,6 @@ impl Runtime {
         if app.autolaunch().is_enabled().unwrap_or(false) {
             let _ = app.autolaunch().enable();
         }
-        #[cfg(windows)]
-        crate::notifications::startup(app);
         tray(app).map_err(crate::app_settings::storage)?;
         #[cfg(target_os = "macos")]
         crate::window_state::install(app);
@@ -91,17 +85,15 @@ impl Runtime {
                     continue;
                 }
                 rt.mcp.engine.watch_account().await;
-                let mut monitor_awake = false;
                 if let Some(window) = handle.get_webview_window("main") {
-                    let (state, fullscreen_visible) = window_state(&window, rt.hidden.load(Ordering::Acquire));
+                    let (state, _) = window_state(&window, rt.hidden.load(Ordering::Acquire));
                     if previous != Some(state) {
                         let _ = handle.emit_to("main", "desktop-native-state", &state);
                         previous = Some(state);
                     }
-                    monitor_awake = fullscreen_visible && rt.monitor.load(Ordering::Acquire);
                 }
                 if let Some(window) = rt.detached_monitor.label().and_then(|label| handle.get_webview_window(&label)) {
-                    let (state, fullscreen_visible) = window_state(&window, false);
+                    let (state, _) = window_state(&window, false);
                     let unchanged = previous_detached
                         .as_ref()
                         .is_some_and(|(label, prev)| label == window.label() && *prev == state);
@@ -109,14 +101,6 @@ impl Runtime {
                         let _ = handle.emit_to(window.label(), "desktop-native-state", &state);
                         previous_detached = Some((window.label().to_owned(), state));
                     }
-                    monitor_awake |= fullscreen_visible;
-                }
-                let awake = monitor_awake && rt.settings.get().keep_awake && desktop_unlocked();
-                let mut power = rt.power.lock().unwrap();
-                if awake && power.is_none() {
-                    *power = PowerRequest::new();
-                } else if !awake {
-                    *power = None;
                 }
             }
         });
@@ -133,7 +117,6 @@ impl Runtime {
             hidden: AtomicBool::new(silent_startup),
             silent_startup,
             startup_monitor: Mutex::new(StartupMonitor::default()),
-            power: Mutex::new(None),
         });
         mcp
     }
@@ -156,8 +139,8 @@ impl Runtime {
         }
     }
     pub fn show(app: &tauri::AppHandle, action: &str) {
-        // Activation may run inside a native single-instance/tray callback.
-        // Defer it so WebView2 is never reentered from that window procedure.
+        // Activation may run inside a native single-instance or tray callback.
+        // Defer window work to the async runtime.
         let app = app.clone();
         let action = action.to_owned();
         tauri::async_runtime::spawn(async move {
@@ -166,9 +149,7 @@ impl Runtime {
     }
     pub(crate) async fn show_async(app: &tauri::AppHandle, action: &str) -> Result<()> {
         for _ in 0..250 {
-            if app.try_state::<Self>().is_some()
-                && app.try_state::<crate::desktop_idle::Idle>().is_some()
-            {
+            if app.try_state::<Self>().is_some() {
                 let rt = app.state::<Self>();
                 if rt.is_exiting() {
                     return Err(crate::error::AppError::stale());
@@ -187,8 +168,8 @@ impl Runtime {
                         }
                     }
                 }
-                crate::desktop_idle::Idle::show(app, action);
-                return crate::desktop_idle::Idle::wait_awake(app).await;
+                Self::show_resumed(app, action);
+                return Ok(());
             }
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
@@ -217,9 +198,9 @@ impl Runtime {
         let state = || window_state(&window, rt.hidden.load(Ordering::Acquire)).0;
         let foreground = |state: NativeWindowState| {
             !rt.is_exiting() && state.visible && !state.minimized
-                && window.is_focused().unwrap_or(false) && desktop_unlocked()
+                && window.is_focused().unwrap_or(false)
         };
-        if !foreground(state()) || !crate::desktop_idle::Idle::restore_focus(app).await {
+        if !foreground(state()) {
             return false;
         }
         let current = state();
@@ -231,12 +212,9 @@ impl Runtime {
     }
 
     pub fn quit(app: &tauri::AppHandle) {
-        Self::shutdown(app, false);
+        Self::shutdown(app);
     }
-    pub fn quit_for_update(app: &tauri::AppHandle) {
-        Self::shutdown(app, true);
-    }
-    fn shutdown(app: &tauri::AppHandle, install_update: bool) {
+    fn shutdown(app: &tauri::AppHandle) {
         let rt = app.state::<Self>();
         if rt.exiting.swap(true, Ordering::AcqRel) {
             return;
@@ -244,34 +222,6 @@ impl Runtime {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let rt = app.state::<Self>();
-            let updates = app.state::<Arc<crate::app_update::Updates>>();
-            #[cfg(windows)]
-            if install_update {
-                if let Err(error) = crate::notifications::before_update().await {
-                    rt.exiting.store(false, Ordering::Release);
-                    updates.install_failed(&app, &error);
-                    Self::show(&app,"open");
-                    return;
-                }
-            }
-
-            // Both packages must be accepted before tearing down live sessions.
-            if install_update {
-                let handle = app.clone();
-                let updater = updates.inner().clone();
-                let handoff = tauri::async_runtime::spawn_blocking(move || updater.apply(&handle, true))
-                    .await
-                    .unwrap_or_else(|_| Err(crate::error::AppError::new("appUpdate", "更新助手启动失败。", true)));
-                if let Err(error) = handoff {
-                    #[cfg(windows)]
-                    crate::notifications::update_cancelled().await;
-                    rt.exiting.store(false, Ordering::Release);
-                    updates.install_failed(&app, &error);
-                    Self::show(&app, "open");
-                    return;
-                }
-            }
-            *rt.power.lock().unwrap() = None;
             if let Some(plugins) = app.try_state::<crate::plugins::PluginHost>() {
                 plugins.stop_automation();
             }
@@ -280,9 +230,6 @@ impl Runtime {
             rt.detached_monitor.shutdown(&app).await;
             crate::camera_gallery::reset();
             app.state::<AppState>().finish_camera_sessions().await;
-            if let Some(widgets) = app.try_state::<Arc<crate::desktop_widgets::Widgets>>() {
-                widgets.shutdown();
-            }
             app.state::<Arc<crate::resources::Resources>>().stop();
             app.exit(0);
         });
@@ -314,7 +261,7 @@ impl Runtime {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 rt.cancel_startup_monitor();
                 rt.detached_monitor.destroyed(app, window.label());
-                if rt.hidden.load(Ordering::Acquire) && !rt.keep_background(app) {
+                if rt.hidden.load(Ordering::Acquire) && !rt.keep_background() {
                     Self::quit(app);
                 }
             }
@@ -330,15 +277,12 @@ impl Runtime {
                 if rt.exiting.load(Ordering::Acquire) {
                     return;
                 }
-                if !rt.keep_background(app) {
+                if !rt.keep_background() {
                     Self::quit(app);
                     return;
                 }
                 if rt.hidden.swap(true, Ordering::AcqRel) {
                     return;
-                }
-                if rt.detached_monitor.label().is_none() {
-                    *rt.power.lock().unwrap() = None;
                 }
                 let _ = app.emit("desktop-action", "background");
                 let _ = window.hide();
@@ -348,16 +292,14 @@ impl Runtime {
                 rt.cancel_startup_monitor();
                 crate::camera_gallery::reset();
                 rt.monitor.store(false, Ordering::Release);
-                crate::desktop_idle::Idle::destroyed(app);
                 app.state::<Arc<crate::resources::Resources>>().forget("main");
                 app.state::<AppState>().stop_camera_sessions();
             }
             _ => {}
         }
     }
-    fn keep_background(&self, app: &tauri::AppHandle) -> bool {
+    fn keep_background(&self) -> bool {
         self.settings.get().close_to_tray || self.detached_monitor.label().is_some()
-            || app.try_state::<Arc<crate::desktop_widgets::Widgets>>().is_some_and(|w| w.has_pins())
     }
 }
 
@@ -489,18 +431,22 @@ fn tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     } else if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
-    #[cfg(not(target_os = "macos"))]
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
-    }
     builder.build(app)?;
     Ok(())
+}
+fn unsupported_update() -> Value {
+    json!({
+        "revision":0,"state":"idle","currentVersion":env!("CARGO_PKG_VERSION"),
+        "latestVersion":null,"notes":null,"checkedAt":null,"downloadedBytes":0,
+        "totalBytes":null,"message":"","packageKind":"portable","supported":false,
+        "canInstall":false,"installFailure":false,"canDownload":false
+    })
 }
 #[tauri::command]
 pub async fn application_settings(app: tauri::AppHandle) -> Result<Value> {
     let rt = app.state::<Runtime>();
     Ok(
-        json!({"settings":rt.settings.get(),"desktopOptions":rt.settings.desktop_options(),"autostart":app.autolaunch().is_enabled().map_err(crate::app_settings::storage)?,"scope":app.state::<AppState>().account_scope().await.ok(),"mcpStatus":rt.mcp.status(),"update":app.state::<Arc<crate::app_update::Updates>>().status()}),
+        json!({"settings":rt.settings.get(),"desktopOptions":rt.settings.desktop_options(),"autostart":app.autolaunch().is_enabled().map_err(crate::app_settings::storage)?,"scope":app.state::<AppState>().account_scope().await.ok(),"mcpStatus":rt.mcp.status(),"update":unsupported_update()}),
     )
 }
 #[tauri::command]
@@ -569,68 +515,18 @@ pub async fn mcp_rotate_key(app: tauri::AppHandle) -> Result<Value> {
     app.state::<Runtime>().mcp.apply().await;
     application_settings(app.clone()).await
 }
-#[cfg(windows)]
-struct PowerRequest(usize);
-#[cfg(windows)]
-impl PowerRequest {
-    fn new() -> Option<Self> {
-        unsafe {
-            use windows_sys::Win32::System::{Power::*, Threading::*};
-            let mut reason = "米家Desktop 全屏监控\0".encode_utf16().collect::<Vec<_>>();
-            let context = REASON_CONTEXT {
-                Version: 0,
-                Flags: POWER_REQUEST_CONTEXT_SIMPLE_STRING,
-                Reason: REASON_CONTEXT_0 {
-                    SimpleReasonString: reason.as_mut_ptr(),
-                },
-            };
-            let handle = PowerCreateRequest(&context);
-            if handle.is_null() || handle as isize == -1 {
-                return None;
-            }
-            if PowerSetRequest(handle, PowerRequestDisplayRequired) == 0
-                || PowerSetRequest(handle, PowerRequestSystemRequired) == 0
-            {
-                windows_sys::Win32::Foundation::CloseHandle(handle);
-                return None;
-            }
-            Some(Self(handle as usize))
-        }
-    }
+#[tauri::command]
+pub fn open_app_release_notes() -> Result<()> {
+    open_project_url("https://github.com/KBDZequalsCK/MiJia-Desktop/releases")
 }
-#[cfg(windows)]
-impl Drop for PowerRequest {
-    fn drop(&mut self) {
-        unsafe {
-            use windows_sys::Win32::System::Power::*;
-            PowerClearRequest(self.0 as _, PowerRequestDisplayRequired);
-            PowerClearRequest(self.0 as _, PowerRequestSystemRequired);
-            windows_sys::Win32::Foundation::CloseHandle(self.0 as _);
-        }
-    }
+#[tauri::command]
+pub fn open_app_project(page: String) -> Result<()> {
+    open_project_url(match page.as_str() {
+        "github" => "https://github.com/KBDZequalsCK/MiJia-Desktop",
+        _ => return Err(crate::error::AppError::invalid("无效的项目链接。")),
+    })
 }
-#[cfg(not(windows))]
-struct PowerRequest;
-#[cfg(not(windows))]
-impl PowerRequest {
-    fn new() -> Option<Self> {
-        None
-    }
-}
-#[cfg(windows)]
-pub(crate) fn desktop_unlocked() -> bool {
-    unsafe {
-        use windows_sys::Win32::System::StationsAndDesktops::*;
-        let desktop = OpenInputDesktop(0, 0, DESKTOP_READOBJECTS);
-        if desktop.is_null() {
-            false
-        } else {
-            CloseDesktop(desktop);
-            true
-        }
-    }
-}
-#[cfg(not(windows))]
-pub(crate) fn desktop_unlocked() -> bool {
-    true
+fn open_project_url(url: &str) -> Result<()> {
+    crate::platform_paths::open_browser(url)
+        .map_err(|_| crate::error::AppError::new("projectLink", "无法打开项目链接。", true))
 }

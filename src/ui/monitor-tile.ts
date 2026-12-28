@@ -14,7 +14,7 @@ import {isMonitorWidescreen} from '../monitor-layout';
 import {monitorLensKey,monitorLenses} from '../monitor-panes';
 import type {CameraFeatures,CameraReply,SavedCameraMedia} from '../camera-types';
 import {normalizeError} from '../logic';
-import {cameraViewMessage,DECODER_WAITING} from '../playback-error';
+import {cameraViewMessage} from '../playback-error';
 import {cameraOutlineIcon,type CameraOutlineIcon} from './camera-outline-icons';
 import {cameraSoundIcon} from './camera-sound-icons';
 import {showCameraMediaSaved,clearCameraMediaToast} from './camera-media-toast';
@@ -460,7 +460,7 @@ export class Tile {
   const playingElsewhere=issue?.kind==='cameraInUse';
   const unavailable=['offline','closed','error'].includes(state);
   this.playingElsewhere=playingElsewhere;
-  const message=playingElsewhere?'摄像机正在另一个窗口播放':state==='offline'?'摄像机离线':state==='closed'?'摄像机休眠中':state==='error'?cameraViewMessage(issue,'无法连接摄像机。'):this.page.waitingForDecoder?DECODER_WAITING:'';
+  const message=playingElsewhere?'摄像机正在另一个窗口播放':state==='offline'?'摄像机离线':state==='closed'?'摄像机休眠中':state==='error'?cameraViewMessage(issue,'无法连接摄像机。'):'';
   if(this.text.textContent!==message)this.text.textContent=message;
   this.text.hidden=!message;this.spinner.hidden=state!=='connecting';this.retry.hidden=!['error','closed'].includes(state)||(issue?.retryable===false&&!playingElsewhere);
   this.state.hidden=false;this.page.setMonitorDeviceUnavailable(unavailable);

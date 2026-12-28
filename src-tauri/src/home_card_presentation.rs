@@ -271,7 +271,7 @@ fn compile_apk(
             };
             let template = digest(&(
                 urn,
-                crate::widget_layout::device_fingerprint(device),
+                crate::device_identity::device_fingerprint(device),
                 &entry,
                 instance,
             ));
@@ -353,7 +353,7 @@ fn compile_supplemental(device: &Device, panel: &DevicePanel, urn: &str, categor
     let fields: Vec<_> = panel.services.iter().flat_map(|s| s.properties.iter().map(|p| {
         (&s.name, p.siid, p.piid, &p.name, &p.format, &p.access, &p.unit, &p.value_range, &p.value_list, &p.unsupported_reason)
     })).collect();
-    let template = digest(&("standard-large-v1", urn, crate::widget_layout::device_fingerprint(device), fields));
+    let template = digest(&("standard-large-v1", urn, crate::device_identity::device_fingerprint(device), fields));
     let mut controls = Vec::new();
     let mut rows = Vec::new();
     let sensor_addresses = history::sensor_addresses(device, panel);

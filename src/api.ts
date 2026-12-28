@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import {ReadScheduler} from './read-scheduler';
-import {desktopWidgets} from './desktop-widgets';
 import type { LocalPreferences, PreferenceChange } from './local-preferences';
 import type { DeviceUiResources } from './ui-schema';
 import type {
@@ -9,14 +8,6 @@ import type {
   Json, LoginPoll, Property, QrView, SessionView, SensorHistory, EnergySelection, EnergyReport,
 } from './types';
 
-import type {NoticeView,NoticeDirectory,NoticeAction} from './notifications';
-export const notificationApi={
- settings:()=>call<NoticeView>('plugin:device-notifications|settings'),
- catalog:(homeId:string,account:string)=>call<NoticeDirectory>('plugin:device-notifications|catalog',{homeId,account}),
- status:()=>call<string>('plugin:device-notifications|status'),
- save:(view:NoticeView)=>call<NoticeView>('plugin:device-notifications|save',{account:view.scope,revision:view.revision,preferences:view.settings}),
- take:()=>call<NoticeAction>('plugin:device-notifications|take_activation')
-};
 const reads=new ReadScheduler(4);
 const accountReads=new ReadScheduler(2,8);
 const accountReadCommands=new Set(['list_homes','account_profile']);
@@ -31,7 +22,6 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   // remain unable to reach native writes even if an API hook targets an old URL.
   if(import.meta.env.DEV){
     const guard=(window as Window&{__MIJIA_UI_TEST_GUARD?:{blocked:number}}).__MIJIA_UI_TEST_GUARD;
-    if(guard&&command==='plugin:device-notifications|take_activation')return null as T;
     const reads=['camera_features','session','account_profile','list_homes','select_home','refresh_devices','home_cards','device_panel','device_preview','device_ui_resources','read_properties','read_climate_mode','confirm_property','sensor_history','outlet_energy','home_preferences'];
     reads.push('dispenser_selfcheck_records','confirm_dispenser_selfcheck','washer_config','washer_program_preview','confirm_washer_program','dispenser_reminders');
     reads.push('camera_auxiliary','camera_power','fryer','ir_remote','speaker_player','camera_care','camera_care_thumbnail','camera_care_video','vacuum','bath_heater','ceiling_fan','doorbell_cloud');
@@ -39,9 +29,9 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
     const localOnly=['change_home_preferences'];
 
     reads.push('home_scenes','home_scene_usage','home_scene_consumables','application_settings','application_devices','application_mcp_channels');
-    reads.push('home_card_presentations','plugin:device-notifications|settings','plugin:device-notifications|catalog','plugin:device-notifications|status');
+    reads.push('home_card_presentations');
     const groupConfirmation=command==='switch_group_control'&&args?.confirmOnly===true;
-    const cardConfirmation=command==='home_card_control'&&(args?.change as {confirmOnly?:boolean}|undefined)?.confirmOnly===true;
+    const cardConfirmation=command==='change_home_card'&&args?.confirm===true||command==='home_card_control'&&(args?.change as {confirmOnly?:boolean}|undefined)?.confirmOnly===true;
     if(guard&&!reads.includes(command)&&!localOnly.includes(command)&&!cardConfirmation&&!groupConfirmation){guard.blocked++;throw {kind:'uiTestWriteBlocked',message:'界面验证已阻止原生写入。',retryable:false} satisfies AppError;}
   }
   if(['logout','start_login'].includes(command)){reads.reset();accountReads.reset();}
@@ -60,13 +50,8 @@ export const api = {
   pollAssistantAuthorization:(attemptId:string)=>call<{status:string;authorization:import('./assistant-authorization').AssistantStatus}>('poll_assistant_authorization',{attemptId}),
   cancelAssistantAuthorization:(attemptId:string)=>call<void>('cancel_assistant_authorization',{attemptId}),
   revokeAssistantAuthorization:()=>call<void>('revoke_assistant_authorization'),
-  appUpdateStatus:()=>call<import('./application-settings').AppUpdateStatus>('app_update_status'),
-  checkAppUpdate:()=>call<import('./application-settings').AppUpdateStatus>('check_app_update'),
-  startAppUpdate:()=>call<import('./application-settings').AppUpdateStatus>('start_app_update'),
-  appUpdateResult:()=>call<import('./application-settings').AppUpdateResult|null>('app_update_result'),
   feedbackGuideStatus:()=>call<boolean>('feedback_guide_status'),
   completeFeedbackGuide:()=>call<void>('complete_feedback_guide'),
-  acknowledgeAppUpdate:(id:string)=>call<void>('acknowledge_app_update',{id}),
   openAppReleaseNotes:()=>call<void>('open_app_release_notes'),
   previewFeedback:(scope:DeviceContext,previewId:string)=>call<void>('preview_device_feedback',{...scope,previewId}),
   cancelFeedback:(previewId:string)=>call<void>('cancel_device_feedback',{previewId}),
@@ -182,8 +167,8 @@ export const api = {
   homeSceneUsage:(homeId:string,generation:number)=>call<import('./scene-usage').SceneUsageReport>('home_scene_usage',{homeId,generation}),
   runHomeScene:(homeId:string,generation:number,sceneId:string,requestId:string)=>call<void>('run_home_scene',{homeId,generation,sceneId,requestId}),
   routerOverview:(context:DeviceContext)=>call<import('./types').RouterReport>('router_overview',{...context}),
-  changeHomeCard:(context:DeviceContext,intent:import('./types').HomeCardIntent)=>desktopWidgets.control(intent,false,context),
-  confirmHomeCard:(context:DeviceContext,intent:import('./types').HomeCardIntent)=>desktopWidgets.control(intent,true,context),
+  changeHomeCard:(context:DeviceContext,intent:import('./types').HomeCardIntent)=>call<import('./types').HomeCardResult>('change_home_card',{...context,intent,confirm:false}),
+  confirmHomeCard:(context:DeviceContext,intent:import('./types').HomeCardIntent)=>call<import('./types').HomeCardResult>('change_home_card',{...context,intent,confirm:true}),
   deviceUiResources: (context: DeviceContext) => call<DeviceUiResources>('device_ui_resources', { ...context }),
   devicePreview:(context:DeviceContext)=>call<{panel:DevicePanel;cachedAt:number|null;hasCachedState:boolean}>('device_preview',{...context}),
   readProperties: (context: DeviceContext) => call<DevicePanel>('read_properties', { ...context }),

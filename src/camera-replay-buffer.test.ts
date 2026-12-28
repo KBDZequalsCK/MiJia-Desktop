@@ -19,8 +19,7 @@ describe('SD replay buffering',()=>{
   expect(buffer.append({state:'media',timestamp:26000},0)).toBe(false);
   expect(buffer.needsRefill(viewAt(18,[[0,24]]))).toBe(false);
   expect(buffer.needsRefill(viewAt(22,[[0,24]]))).toBe(true);
-  expect(buffer.needsRefill(viewAt(20,[]),true)).toBe(false);
-  expect(buffer.needsRefill(viewAt(22,[]),true)).toBe(true);
+  expect(buffer.needsRefill(viewAt(20,[]))).toBe(true);
  });
  it('starts timing again after playback advances or resumes after a pause',()=>{
   const buffer=new CameraReplayBuffer();

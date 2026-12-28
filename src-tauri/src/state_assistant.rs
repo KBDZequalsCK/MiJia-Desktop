@@ -5,8 +5,6 @@ use crate::cloud_assistant::{self, authorization::Poll, Status};
 fn adopt_mijia_session(inner: &mut Inner, refreshed: Arc<Cloud>) -> Result<()> {
     auth::save(&refreshed.credentials)?;
     inner.cloud = Some(refreshed);
-    #[cfg(all(windows, feature = "desktop", not(test)))]
-    crate::notifications::network_changed();
     Ok(())
 }
 

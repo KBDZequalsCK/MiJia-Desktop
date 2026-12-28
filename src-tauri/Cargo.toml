@@ -2,7 +2,7 @@
 name = "mijia-desktop"
 version = "0.1.10"
 default-run = "mijia-desktop"
-description = "Cross-platform desktop client for Xiaomi Home"
+description = "macOS desktop client for Xiaomi Home"
 edition = "2021"
 rust-version = "1.98"
 license = "MIT"
@@ -16,21 +16,13 @@ name = "mijia-desktop"
 path = "src/main.rs"
 required-features = ["desktop"]
 
-[[bin]]
-name = "mijia-media-probe"
-path = "src/media_probe.rs"
-required-features = ["media-probe"]
-
 [features]
 default = ["desktop"]
-desktop = ["dep:embed-resource", "dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog", "dep:tauri-plugin-autostart", "dep:tauri-plugin-single-instance", "dep:tauri-plugin-updater", "dep:semver", "dep:minisign-verify", "dep:zip", "dep:tauri-plugin-wallpaper", "dep:webview2-com", "dep:mijia-plugin-contract", "dep:hidapi"]
+desktop = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog", "dep:tauri-plugin-autostart", "dep:tauri-plugin-single-instance", "dep:mijia-plugin-contract", "dep:semver", "dep:zip"]
 ui-inspect = ["desktop"]
-media-probe = ["ui-inspect", "tauri/custom-protocol"]
 
 [build-dependencies]
-embed-resource = { version = "=3.0.12", optional = true }
 tauri-build = { version = "2.7.4", optional = true, features = [] }
-sha2 = "0.10"
 
 [dependencies]
 tauri = { version = "2.12.5", optional = true, features = ["tray-icon"] }
@@ -48,16 +40,13 @@ sha2 = "0.10"
 rand = "0.8"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
-keyring = { version = "3.6.3", default-features = false }
 dirs = "=7.0.0"
 tauri-plugin-dialog = { version = "=2.8.4", optional = true }
 tauri-plugin-autostart = { version = "2", optional = true }
 tauri-plugin-single-instance = { version = "2", optional = true }
-tauri-plugin-updater = { version = "=2.14.1", optional = true }
-semver = { version = "1", optional = true }
-minisign-verify = { version = "0.3", optional = true }
-zip = { version = "9", default-features = false, features = ["deflate"], optional = true }
 mijia-plugin-contract = { path = "../plugins/contract", optional = true }
+semver = { version = "1", optional = true }
+zip = { version = "9", default-features = false, features = ["deflate"], optional = true }
 rmcp = { version = "=3.9.0", features = ["server", "transport-streamable-http-server"] }
 axum = "0.8"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -77,23 +66,8 @@ md-5 = "0.10"
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-keyring = { version = "3.6.3", features = ["apple-native"] }
 # WebKit has no WebCodecs audio decoder; live camera audio is decoded in Rust.
 opus = "0.4"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
-
-[target.'cfg(windows)'.dependencies]
-windows-version = "0.1.7"
-windows-collections = "=0.3.2"
-hidapi = { version = "=2.6.6", default-features = false, features = ["windows-native"], optional = true }
-webview2-com = { version = "=0.39.1", optional = true }
-tauri-plugin-wallpaper = { version = "=4.1.0", optional = true }
-keyring = { version = "3.6.3", features = ["windows-native"] }
-mijia-hardware-broker = { path = "hardware-broker" }
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Networking_WinHttp", "Win32_NetworkManagement_WiFi", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_UI_Controls_Dialogs", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Com", "Win32_System_Power", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_Authorization", "Win32_System_Pipes", "Win32_System_Services", "Win32_System_Registry", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_RemoteDesktop", "Win32_System_StationsAndDesktops", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_Security", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Storage_FileSystem", "Win32_System_IO"] }
-windows = { version = "0.62.2", features = ["Win32_System_WinRT", "UI_Notifications", "Data_Xml_Dom", "Win32_NetworkManagement_WindowsFirewall", "Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Devices_SerialCommunication", "Foundation_Collections", "Storage_Streams", "Win32_Media_MediaFoundation", "Win32_Media_DirectShow", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Variant", "Win32_System_Ole", "Win32_System_Wmi", "Win32_System_Performance", "Win32_System_Threading", "Win32_System_Rpc", "Win32_System_Com_StructuredStorage", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Devices_Display"] }
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["ring"] }

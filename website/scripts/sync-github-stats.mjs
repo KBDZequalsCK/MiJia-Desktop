@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import {
   countDownloads, fetchPublicReleases, latestReleaseEndpoint, project,
   releasesEndpoint, repositoryEndpoint, repositoryStars, desktopRelease,
-} from '../app/windows-release.ts';
+} from '../app/release.ts';
 
 const run = promisify(execFile);
 const useGh = process.argv.includes('--use-gh');

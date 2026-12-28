@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import githubStats from '../data/github-stats.json';
-import { latestReleasePage, repository } from './windows-release';
+import { latestReleasePage, repository } from './release';
 
 export const homepage = 'https://mijia.panda626.site/';
 export const englishPage = homepage + 'en/';
@@ -8,9 +8,11 @@ export const demoPage = homepage + 'demo/';
 export const baiduSiteVerification = 'codeva-guo2VT4FLW';
 
 const licenseUrl = `${repository}/blob/main/LICENSE`;
-const authorUrl = 'https://github.com/ALittlePandaMan';
+const authorUrl = 'https://github.com/KBDZequalsCK';
 const softwareVersion = githubStats.latestRelease?.tag.replace(/^v/, '');
-const directDownloadUrl = githubStats.latestRelease?.installer ?? latestReleasePage;
+const directDownloadUrl = githubStats.latestRelease?.downloads.find(
+  (file) => file.platform === 'macos-arm64' && file.label === 'dmg',
+)?.url ?? latestReleasePage;
 
 const languageAlternates = {
   'zh-CN': homepage,
@@ -21,12 +23,12 @@ const languageAlternates = {
 const zhName = '米家 Desktop';
 const zhTitle = '米家桌面版 - 米家电脑版开源客户端 · Mijia Desktop';
 const zhDescription =
-  '下载米家桌面版（Mijia Desktop），在电脑上按房间管理米家设备、查看多路摄像头监控、用 MCP 连接 AI 助手。提供 Windows 安装版与便携版、macOS 和 Linux 实验版及在线演示。第三方开源项目。';
+  '下载米家桌面版（Mijia Desktop），在 macOS 上按房间管理米家设备、查看多路摄像头监控、用 MCP 连接 AI 助手。按 Mac 处理器提供 DMG 磁盘映像与应用归档，并提供在线演示。第三方开源项目。';
 const zhImage = {
   url: homepage + 'social-preview.png',
   width: 1200,
   height: 630,
-  alt: '米家 Desktop（Mijia Desktop）在 Windows 上提供设备管理、桌面小组件、多路监控和智能家居 MCP',
+  alt: '米家 Desktop（Mijia Desktop）在 macOS 上提供设备管理、多路监控和智能家居 MCP',
 };
 
 export const zhMetadata: Metadata = {
@@ -36,11 +38,11 @@ export const zhMetadata: Metadata = {
     '米家桌面版',
     '米家电脑版',
     '米家客户端',
-    '米家 Windows',
+    '米家 macOS',
     '米家电脑控制',
     '米家摄像头电脑版',
     '米家多路监控',
-    '米家桌面小组件',
+    '米家 Mac 客户端',
     '米家 MCP',
     'mijia-desktop',
     'Mijia Desktop',
@@ -78,14 +80,14 @@ export const zhMetadata: Metadata = {
 };
 
 const enName = 'Mijia Desktop';
-const enTitle = 'Mijia Desktop — Open-Source Xiaomi Home Client for PC, Mac & Linux';
+const enTitle = 'Mijia Desktop — Open-Source Xiaomi Home Client for macOS';
 const enDescription =
-  'Download the independent Xiaomi Home client for Windows or try experimental macOS and Linux builds. Manage rooms, monitor cameras and connect AI assistants via MCP.';
+  'Download the independent Xiaomi Home client for macOS 12 and later. Manage rooms, monitor cameras and connect AI assistants via MCP. DMG disk images and app archives are published per Mac processor.';
 const enImage = {
   url: homepage + 'social-preview.png',
   width: 1200,
   height: 630,
-  alt: 'Mijia Desktop for Windows: smart home device control, desktop widgets, multi-camera monitoring, and MCP',
+  alt: 'Mijia Desktop for macOS: smart home device control, multi-camera monitoring, and MCP',
 };
 
 export const enMetadata: Metadata = {
@@ -95,10 +97,10 @@ export const enMetadata: Metadata = {
     'Mijia Desktop',
     'mijia-desktop',
     'Xiaomi Home Desktop',
-    'Mi Home Windows',
-    'Xiaomi Home Windows Client',
+    'Mi Home macOS',
+    'Xiaomi Home Mac Client',
     'Mi Home Desktop Client',
-    'Xiaomi Camera Viewer Windows',
+    'Xiaomi Camera Viewer Mac',
     'Xiaomi Home MCP',
   ],
   metadataBase: new URL(homepage),
@@ -146,7 +148,7 @@ export function buildStructuredData(locale: 'zh-CN' | 'en') {
       {
         '@type': 'Person',
         '@id': authorId,
-        name: 'ALittlePandaMan',
+        name: 'KBDZequalsCK',
         url: authorUrl,
       },
       {
@@ -158,10 +160,10 @@ export function buildStructuredData(locale: 'zh-CN' | 'en') {
           'mijia-desktop',
           '米家桌面版',
           '米家电脑版',
-          '米家 Windows 客户端',
+          '米家 Mac 客户端',
           'Xiaomi Home Desktop',
-          'Mi Home Windows',
-          'Xiaomi Home Windows Client',
+          'Mi Home macOS',
+          'Xiaomi Home Mac Client',
         ],
         description: isEn ? enDescription : zhDescription,
         url: isEn ? englishPage : homepage,
@@ -171,13 +173,9 @@ export function buildStructuredData(locale: 'zh-CN' | 'en') {
         author: { '@id': authorId },
         applicationCategory: 'UtilitiesApplication',
         applicationSubCategory: isEn ? 'Smart Home Desktop Client' : '智能家居桌面客户端',
-        operatingSystem: [...new Set(githubStats.latestRelease?.downloads.flatMap(({platform})=>{
-          if(platform==='windows-x64')return ['Windows 10 x64','Windows 11 x64'];
-          if(platform==='windows-arm64')return ['Windows 11 ARM64'];
-          return [platform.replace('macos-','macOS 12+ ').replace('linux-','Linux ')];
-        })??[])],
-        processorRequirements: githubStats.latestRelease?.downloads.some(d=>d.platform.endsWith('arm64'))?'x64, ARM64':'x64',
-        softwareRequirements: 'Windows: Microsoft Edge WebView2 Runtime',
+        operatingSystem: ['macOS 12+'],
+        processorRequirements: 'Apple silicon (arm64) / Intel (x64)',
+        softwareRequirements: isEn ? 'macOS 12 or later' : 'macOS 12 或更高版本',
         softwareVersion,
         inLanguage: ['zh-CN', 'en'],
         installUrl: (isEn ? englishPage : homepage) + 'download/',
@@ -185,18 +183,18 @@ export function buildStructuredData(locale: 'zh-CN' | 'en') {
         releaseNotes: (isEn ? englishPage : homepage) + 'changelog/',
         featureList: isEn
           ? [
-              'Room-based Xiaomi Home (Mi Home) smart device control on Windows',
-              'Pinnable Windows desktop widgets with per-monitor grid layout',
+              'Room-based Xiaomi Home (Mi Home) smart device control on macOS',
+              'Customizable in-app room card sizes with direct large-card controls',
               'Multi-camera monitoring wall with local snapshots and recording',
               'Built-in Model Context Protocol (MCP) server for AI assistants',
-              'Windows 10/11 x64 installer and portable ZIP',
+              'DMG disk image and .app.tar.gz archive per Mac processor',
             ]
           : [
-              '米家电脑控制与按房间管理智能家居设备',
-              '可固定到 Windows 桌面的米家桌面小组件',
-              '米家摄像头电脑版多路监控同屏查看、截图与录像',
+              'macOS 按房间控制米家智能设备',
+              '可切换小、中、大尺寸的首页设备卡片与大卡片快捷控制',
+              '米家摄像头多路监控同屏查看、截图与录像',
               '内置智能家居 Model Context Protocol (MCP) 服务接入 AI 助手',
-              '提供 Windows 10/11 x64 安装版与便携版',
+              '按 Mac 处理器提供 DMG 磁盘映像和 .app.tar.gz 应用归档',
             ],
         isAccessibleForFree: true,
         offers: {

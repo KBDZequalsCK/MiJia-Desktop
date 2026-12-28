@@ -96,9 +96,6 @@ impl CredentialStore {
     pub(crate) fn production() -> Result<Self> {
         Self::open(CREDENTIAL_SERVICE)
     }
-    pub fn for_verification(id: uuid::Uuid) -> Result<Self> {
-        Self::open(&format!("{CREDENTIAL_SERVICE}.verification.{id}"))
-    }
     fn open(service: &str) -> Result<Self> {
         Ok(Self {
             entry: crate::secure_store::Entry::new(service, CREDENTIAL_ACCOUNT)
@@ -720,17 +717,6 @@ mod tests {
             service_id: "mijia".into(),
             c_user_id: "isolated-test-user".into(),
         }
-    }
-    #[cfg(windows)]
-    #[test]
-    fn windows_session_store_survives_reopening() {
-        let id = uuid::Uuid::new_v4();
-        let sample = credentials();
-        CredentialStore::for_verification(id).unwrap().save(&sample).unwrap();
-        let reopened = CredentialStore::for_verification(id).unwrap();
-        let saved = reopened.load();
-        reopened.delete().unwrap();
-        assert!(saved.unwrap().is_some_and(|stored| stored.device_id == sample.device_id));
     }
     #[test]
     fn invalid_persisted_credentials_cannot_inject_cloud_cookies() {

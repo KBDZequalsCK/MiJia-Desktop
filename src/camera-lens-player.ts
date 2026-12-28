@@ -1,6 +1,6 @@
-import {mediaView,mediaSource,requestMediaFrame,cancelMediaFrame,softwareSurface} from './media-surface';
+import {mediaView,mediaSource,requestMediaFrame,cancelMediaFrame} from './media-surface';
 import {nativeVideoPlayer,nativeVideoSupported,type NativeVideoPlayer} from './native-video';
-import {cameraViewMessage,DECODER_WAITING,playbackIssue} from './playback-error';
+import {cameraViewMessage,playbackIssue} from './playback-error';
 import {CameraFrameClock,type CameraRecordingPoint} from './camera-frame-clock';
 import {CameraLensRecovery} from './camera-lens-recovery';
 import {PlaybackTrace} from './camera-playback-trace';
@@ -11,7 +11,7 @@ import {cameraConnectDots} from './ui/camera-control-view';
 import {button,element} from './ui/dom';
 
 interface CameraLensFrameStats {count:number;width:number;height:number}
-type LensStatus='waiting-frame'|'decoder-wait'|'playing'|'stopped'|'error';
+type LensStatus='waiting-frame'|'playing'|'stopped'|'error';
 const BUFFER_LIMIT=4*1024*1024;
 const FRAME_TIMEOUT=15000;
 
@@ -58,7 +58,6 @@ export class CameraLensPlayer {
  }
 
  get playing():boolean{return this.hasFrame&&!this.disposed;}
- get waitingForDecoder():boolean{return this.player?.waitingForDecoder===true;}
  get hasMediaInput():boolean{return this.player!==undefined;}
  get streamRevision():number{return this.revision;}
  get liveQuality():string|undefined{return this.quality;}
@@ -86,7 +85,7 @@ export class CameraLensPlayer {
   if(revision<this.revision)return;
   if(event.error){this.fail(event.error);return;}
   if(event.state==='stopped'){this.reset('此镜头已停止');return;}
-  if(event.state==='waiting-frame'&&!this.hasFrame&&!this.waitingForDecoder&&this.viewport.dataset.videoState!=='error')this.show('waiting-frame','等待画面…');
+  if(event.state==='waiting-frame'&&!this.hasFrame&&this.viewport.dataset.videoState!=='error')this.show('waiting-frame','等待画面…');
   if(event.state!=='media'||!event.data)return;
   if(revision>this.revision||!this.player){
    if(event.keyframe===false)return;
@@ -137,7 +136,7 @@ export class CameraLensPlayer {
   this.status.hidden=!this.statusVisible||this.viewport.dataset.videoState==='playing';
  }
  private show(state:LensStatus,message='',retryable=false):void {
-  const loading=state==='waiting-frame'||state==='decoder-wait';
+  const loading=state==='waiting-frame';
   const caption=loading?'':message;
   this.viewport.dataset.videoState=state;
   this.dots.hidden=!loading;
@@ -156,12 +155,7 @@ export class CameraLensPlayer {
   if(!nativeVideoSupported()){this.fail(playbackIssue('unsupported'));return;}
   const epoch=this.epoch;
   try {
-   const player=nativeVideoPlayer(this.video,kind=>{if(epoch===this.epoch&&!this.disposed)this.fail(playbackIssue(kind));},true,waiting=>{
-    if(epoch!==this.epoch||this.disposed)return;
-    if(waiting)this.hasFrame=false;
-    this.show(waiting?'decoder-wait':'waiting-frame',waiting?DECODER_WAITING:'等待画面…');
-    this.armMissing(epoch);
-   },this.preview,this.recovery.preference,undefined,this.playback);
+   const player=nativeVideoPlayer(this.video,kind=>{if(epoch===this.epoch&&!this.disposed)this.fail(playbackIssue(kind));},true,undefined,this.playback);
    if(epoch!==this.epoch||this.disposed){player.destroy();return;}
    this.player=player;player.setPresentationHidden(this.presentationHidden);
    this.watchFrame(epoch);
@@ -188,7 +182,7 @@ export class CameraLensPlayer {
  private armMissing(epoch:number):void {
   if(this.timeout)clearTimeout(this.timeout);this.timeout=undefined;
   const manualWait=this.recovery.waitingForManualFrame&&!this.player;
-  if((!this.hasFrame&&!manualWait)||this.presentationHidden||this.waitingForDecoder)return;
+  if((!this.hasFrame&&!manualWait)||this.presentationHidden)return;
   this.timeout=setTimeout(()=>{
    this.timeout=undefined;
    if(epoch===this.epoch&&!this.disposed&&!this.player?.awaitingFirstFrame){
@@ -220,7 +214,7 @@ export function captureCameraLens(video:HTMLVideoElement):string{
 }
 
 function visibleLayout(container:HTMLElement,video:HTMLVideoElement):VideoLayout|undefined {
- const visual=softwareSurface(video)?.canvas??video;
+ const visual=video;
  if(!visual.isConnected||!container.contains(visual)||!visual.getClientRects().length)return;
  const viewport=visual.parentElement;
  const rect=(viewport?.hasAttribute('data-camera-zoomed')?viewport:visual).getBoundingClientRect();

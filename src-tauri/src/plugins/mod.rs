@@ -15,8 +15,6 @@ mod system;
 mod updates;
 #[cfg(test)]
 mod tests;
-#[cfg(windows)]
-mod windows;
 
 use crate::error::{AppError, Result};
 use device::{cancelled, offline, Device, Native};
@@ -111,7 +109,7 @@ struct EndpointView {
     system_access: Option<system::ControlAccess>,
 }
 
-pub(crate) use crate::widget_layout::PERIPHERAL_CARD_PREFIX;
+pub(crate) use crate::device_identity::PERIPHERAL_CARD_PREFIX;
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PeripheralCard {
@@ -478,8 +476,6 @@ pub(crate) struct PluginHost {
     client: OnceLock<Result<reqwest::Client>>,
     inner: Mutex<Inner>,
     workers: Semaphore,
-    #[cfg(windows)]
-    device_changes: OnceLock<Option<windows::DeviceChanges>>,
 }
 impl PluginHost {
     pub(crate) fn peripheral_card(&self, id: &str) -> Option<PeripheralCard> {
@@ -557,10 +553,6 @@ impl PluginHost {
         (current.session == session && current.endpoint == endpoint).then_some(card)
     }
     pub(crate) fn install(app: &AppHandle) -> Result<()> {
-        #[cfg(windows)]
-        if let Some(subscription) = automation::PowerSignals::register() {
-            app.manage(subscription);
-        }
         let root = app
             .path()
             .app_local_data_dir()
@@ -574,8 +566,6 @@ impl PluginHost {
                 page: None,
             }),
             workers: Semaphore::new(4),
-            #[cfg(windows)]
-            device_changes: OnceLock::new(),
         });
         Ok(())
     }
@@ -699,19 +689,6 @@ impl PluginHost {
             let (page, _) = scoped(&mut inner, session)?;
             page.cancel.clone()
         };
-        #[cfg(windows)]
-        if let Some(changes) = self
-            .device_changes
-            .get_or_init(windows::DeviceChanges::register)
-        {
-            let mut revision = changes.revision.clone();
-            let changed = tokio::select! {
-                biased;
-                _ = cancel.cancelled() => return Err(cancelled()),
-                result = revision.wait_for(|latest| Some(*latest) != after) => result.map_err(|_| cancelled())?,
-            };
-            return reply(*changed);
-        }
         let _ = (cancel, after);
         Ok(Value::Null)
     }
@@ -1224,7 +1201,7 @@ pub(crate) enum Action {
 #[tauri::command]
 pub(crate) async fn plugin_image(window:WebviewWindow, state:State<'_,PluginHost>, asset:AssetRef) -> Result<String> {
     if window.label() != "main" {
-        window.state::<Arc<crate::desktop_widgets::Widgets>>().check_plugin_image(&window,&asset).await?;
+        return Err(AppError::stale());
     }
     let AssetRef {id,digest,path,..}=asset;
     {

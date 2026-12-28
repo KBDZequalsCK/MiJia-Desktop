@@ -382,7 +382,7 @@ function installDialog(controller:PluginsController,state:NonNullable<PluginsCon
    const warning=element('p','plugin-install-warning',icon('warning'),
     element('strong','',riskHeading));
    const requested=preview?.manifest.extensions?.permissions??[];
-   const names:Record<string,string>={hid:'HID 外设读写',bluetoothStatus:'蓝牙状态',bleGatt:'蓝牙外设读写',hostTelemetry:'本机硬件指标',wmi:'Windows 硬件管理',ioctl:'系统驱动操作',display:'屏幕刷新率',gpu:'独立显卡功耗控制',https:'HTTPS 请求',localHttp:'局域网设备读写',serial:'USB 串口读写'};
+   const names:Record<string,string>={hid:'HID 外设读写',bluetoothStatus:'蓝牙状态',bleGatt:'蓝牙外设读写',hostTelemetry:'本机硬件指标',wmi:'硬件管理',ioctl:'系统驱动操作',display:'屏幕刷新率',gpu:'独立显卡功耗控制',https:'HTTPS 请求',localHttp:'局域网设备读写',serial:'USB 串口读写'};
    const details=[requested.length?'请求权限：'+requested.map(p=>names[p]??p).join('、'):'请核对插件声明的操作及访问范围。','请在信任发布者及安装包来源时继续。'];
    body.append(warning,element('ul','plugin-install-risks',...details.map(text=>element('li','',text))));
    confirm=command('我已阅读并理解风险','plugins-acknowledge-risk',

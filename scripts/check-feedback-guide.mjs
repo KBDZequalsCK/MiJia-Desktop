@@ -62,17 +62,9 @@ function installFixture() {
         case 'desktop_bootstrap': return { reveal: true, startupMonitorTicket: params.has('startup') ? 'fixture-ticket' : null };
         case 'open_detached_monitor': await new Promise(resolve => window.finishMonitor = resolve); return false;
         case 'desktop_resource_snapshot': return { version: 1, revision: 1, visible: true };
-        case 'desktop_widget_support': return { supported: false, enabledDisplays: 0, pins: [] };
         case 'plugins_action':
           if (args.action.type === 'inventory' || args.action.type === 'open') return { installed: [], broken: [] };
           return [];
-        case 'app_update_result':
-          if (!params.has('updated')) return null;
-          await new Promise(resolve => window.finishUpdateRead = resolve);
-          return { id: 'fixture', previousVersion: '0.1.6', version, notes: '- 新增反馈引导' };
-        case 'acknowledge_app_update':
-          await new Promise(resolve => window.finishUpdateAck = resolve);
-          return;
         case 'feedback_guide_status':
           if (params.has('hold-status')) await new Promise(resolve => window.finishStatus = resolve);
           return localStorage.getItem('fixture-guide-completed') === 'yes';
@@ -89,7 +81,7 @@ function installFixture() {
 const profile = await mkdtemp(join(tmpdir(), 'mijia-feedback-guide-'));
 const launch = (exe, args) => spawn(exe, args, { windowsHide: true, stdio: 'ignore' });
 const vite = launch(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '1421', '--strictPort']);
-const chrome = launch(process.env.MIJIA_TEST_BROWSER ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
+const chrome = launch(process.env.MIJIA_TEST_BROWSER ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   '--headless=new', '--disable-background-networking', '--disable-component-update', '--disable-sync',
   '--no-first-run', '--remote-debugging-port=0', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
   '--user-data-dir=' + profile, 'about:blank',
@@ -178,10 +170,9 @@ try {
         target: target.contains(document.elementFromPoint(t.x+t.width/2,t.y+t.height/2)),
         cue: fits(b) && separate(b,t) && cue.scrollHeight<=cue.clientHeight && cue.scrollWidth<=cue.clientWidth,
         arrow: fits(arrow) && separate(arrow,b) && separate(arrow,t) && path.getTotalLength()>60 && distance>=8 && distance<=18,
-        frame: !!document.elementFromPoint(innerWidth-20,20)?.closest('.desktop-window-close'),
       };
     })()`);
-    assert.deepEqual(result, {mask:true, target:true, cue:true, arrow:true, frame:true}, 'Spotlight at step ' + (index+1));
+    assert.deepEqual(result, {mask:true, target:true, cue:true, arrow:true}, 'Spotlight at step ' + (index+1));
   }
 
   await resize(1050, 680);
@@ -237,15 +228,7 @@ try {
   await finished();
   assert.ok(await evaluate('!!' + query('[data-settings-category=about]') + '&&!' + query('.feedback-dialog')));
 
-  await open('updated');
-  await wait('!!window.finishUpdateRead&&!!' + query('.home-account'));
-  await noGuide();
-  await evaluate('finishUpdateRead()');
-  await wait('!!' + query('.app-update-dialog'));
-  await noGuide();
-  await click('.app-update-result-primary');
-  await noGuide();
-  await evaluate('finishUpdateAck()');
+  await open();
   await step('1');
   await resize(480, 420, 1.5);
   await evaluate('setTheme("dark")');
@@ -297,17 +280,20 @@ try {
   await step('1');
   await click(next);
   await step('2');
-  await evaluate('emit("desktop-widget-open",{homeId:"fixture-home",did:"fixture-light"})');
-  await wait('!' + guide + '&&!!' + query('.device-page'));
+  // The guide captures clicks in its own window, so a device detail opens in a separate window.
+  await open('device&window=device-fixture');
+  await wait('!!' + query('.home-account'));
+  await evaluate('document.querySelector(".device-card-open")?.click()');
+  await wait('!!' + query('.device-page'));
   assert.ok(await evaluate('!localStorage.getItem("fixture-guide-completed")'));
   assert.deepEqual(await evaluate('fixtureErrors'), []);
-  for (const label of ['monitor-fixture', 'widget-fixture']) {
+  for (const label of ['monitor-fixture']) {
     await open('window=' + label);
     await wait('!!' + query('.home-account'));
     await noGuide();
     assert.ok(await evaluate('!guideCalls.includes("feedback_guide_status")'));
   }
-  console.log('Feedback guide passed with local IPC fixtures · version gate, login and update priority, four steps, menu protection, narrow layout, focus, persistence and interruptions.');
+  console.log('Feedback guide passed with local IPC fixtures · version gate, login, four steps, menu protection, narrow layout, focus, persistence and interruptions.');
 } finally {
   browser?.close();
   await Promise.all([chrome, vite].map(async process => {

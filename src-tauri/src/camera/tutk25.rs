@@ -176,16 +176,10 @@ fn decode_datagram(bytes: &[u8], allow_directory_padding: bool) -> Option<Vec<u8
 
 struct DiscoveryProbe {
     socket: UdpSocket,
-    #[cfg(windows)]
-    interface: Option<super::lan::Interface>,
 }
 
 impl DiscoveryProbe {
     fn send(&self, target: SocketAddr, packet: &[u8]) -> io::Result<()> {
-        #[cfg(windows)]
-        if let (Some(interface), SocketAddr::V4(target)) = (self.interface, target) {
-            return interface.send_on_link(&self.socket, *target.ip(), target.port(), packet);
-        }
         self.socket.send_to(packet, target).map(|_| ())
     }
 }
@@ -523,8 +517,6 @@ pub(super) struct Connection {
     client_start_ms: Option<u64>,
     same_subnet: Option<bool>,
     network: CameraNetworkEvidence,
-    #[cfg(windows)]
-    health_interface: Option<super::lan::Interface>,
     legacy: LegacyAssembly,
     assembly: Assembly,
 }
@@ -550,57 +542,16 @@ impl Connection {
             return Err(super::connect::tutk_failure(connection_error("videoTransportUnavailable"), network));
         }
 
-        #[cfg(windows)]
-        let routes = super::lan::discover(host);
-        #[cfg(windows)]
-        if let Some(routes) = &routes {
-            network.same_subnet = Some(routes.same_subnet);
-            network.candidates_count = Some(routes.candidates_count);
-            network.path = if !routes.same_subnet {
-                CameraNetworkPath::CrossSubnet
-            } else if routes.ambiguous {
-                CameraNetworkPath::Ambiguous
-            } else if routes.best.is_empty() {
-                CameraNetworkPath::NoOnLink
-            } else {
-                CameraNetworkPath::OnLink
-            };
-        }
-
-        #[cfg(windows)]
-        let unique = routes.as_ref().and_then(super::lan::Routes::unique);
-
         let result = (|| {
             if stop.load(Ordering::Acquire) {
                 return Err(AppError::stale());
             }
             validate_discovery_route(&network)?;
-            #[cfg(windows)]
-            let probes = {
-                let Some(routes) = routes.as_ref().filter(|routes| !routes.best.is_empty()) else {
-                    network.path = CameraNetworkPath::NoOnLink;
-                    return Err(connection_error("videoTransportUnavailable"));
-                };
-                let probes: Vec<_> = routes.best.iter().filter_map(|&interface| {
-                    let socket = UdpSocket::bind((interface.source, 0)).ok()?;
-                    Some(DiscoveryProbe { socket, interface: Some(interface) })
-                }).collect();
-                if probes.is_empty() {
-                    network.path = CameraNetworkPath::NoOnLink;
-                    return Err(connection_error("videoTransportUnavailable"));
-                }
-                probes
-            };
-            #[cfg(not(windows))]
             let probes = vec![DiscoveryProbe {
                 socket: UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
                     .map_err(|_| connection_error("videoNetwork"))?,
             }];
             Self::discover_on(probes, (host, 32761).into(), uid, dialect, stop, &mut network, |socket, data| {
-                #[cfg(windows)]
-                if let Some(interface) = unique {
-                    return interface.send_discovery(socket, 32761, data);
-                }
                 let _ = (socket, data);
                 Ok(())
             })
@@ -609,19 +560,9 @@ impl Connection {
         match result {
             Ok(mut connection) => {
                 connection.network = network;
-                #[cfg(windows)]
-                {
-                    connection.health_interface = unique;
-                }
                 Ok(connection)
             }
             Err(error) => {
-                #[cfg(windows)]
-                if error.kind != "staleContext" && host.is_private()
-                    && network.same_subnet != Some(false) && !stop.load(Ordering::Acquire)
-                {
-                    network.health = super::network_health::probe(host, unique, stop);
-                }
                 Err(super::connect::tutk_failure(error, network))
             }
         }
@@ -641,14 +582,6 @@ impl Connection {
         }
         let mut network = self.network.clone();
         network.phase = CameraTransportPhase::Authentication;
-        #[cfg(windows)]
-        if error.kind != "staleContext" {
-            if let Ok(SocketAddr::V4(peer)) = self.socket.peer_addr() {
-                if peer.ip().is_private() {
-                    network.health = super::network_health::probe(*peer.ip(), self.health_interface, stop);
-                }
-            }
-        }
         super::connect::tutk_failure(error, network)
     }
 
@@ -671,11 +604,7 @@ impl Connection {
         let mut network = CameraNetworkEvidence::tutk();
         network.same_subnet = same_subnet;
         network.candidates_count = same_subnet.map(u8::from);
-        let probes = vec![DiscoveryProbe {
-            socket,
-            #[cfg(windows)]
-            interface: None,
-        }];
+        let probes = vec![DiscoveryProbe { socket }];
         match Self::discover_on(probes, target, uid, Dialect::Miss { allow_18: dafang }, stop, &mut network, |socket, packet| {
             broadcast(socket, packet);
             Ok(())
@@ -765,13 +694,6 @@ impl Connection {
                         }
                         unrecognized(network, len, message.is_some());
                     }
-                    #[cfg(windows)]
-                    Err(error) if error.raw_os_error()
-                        == Some(windows_sys::Win32::Networking::WinSock::WSAECONNRESET) => {
-                        // Unconnected UDP can report an ICMP Port Unreachable for a prior probe.
-                        network.udp_port_unreachable = true;
-                        receiver_available = true;
-                    }
                     Err(error) if is_timeout(&error) => receiver_available = true,
                     _ => {}
                 }
@@ -839,8 +761,6 @@ impl Connection {
             client_start_ms: None,
             same_subnet,
             network: CameraNetworkEvidence::tutk(),
-            #[cfg(windows)]
-            health_interface: None,
             legacy: LegacyAssembly::default(),
             assembly: Assembly::default(),
         };

@@ -4,6 +4,14 @@ import snapshot from '../data/github-stats.json';
 
 // English highlights follow the same public release list and dates as the Chinese notes.
 const highlights: Record<string, string[]> = {
+  '0.1.10': [
+    'Switched macOS to the native title bar and red/yellow/green traffic lights with no custom window buttons, title text, or app icon drawn by the page, narrowed the title bar height, changed the default window size to 1120×860, and simplified the sign-in page to a centered QR code on a plain background.',
+    'Fixed the live picture playing in reverse for about 20 seconds after the first talk and freezing during talk: playback resumes automatically when the camera pauses its video track and live video continues after hang-up, and opening sound or starting talk no longer rebuilds the decoder.',
+    'Fixed multi-second stalls when starting talk or sound on macOS by capturing the microphone without echo cancellation so CoreAudio device startup no longer blocks the main thread. Microphone send backlogs now catch up and drop stale frames instead of ending the call automatically.',
+    'Added anti-aliasing filtering to microphone resampling to fix hoarse, muffled far-end audio, sent microphone audio on a fixed 20 ms cadence to reduce dropouts, and removed the blue focus ring from the camera page back button.',
+    'Moved client identifiers, MCP access keys, proxy settings, plugin credentials, and cloud assistant credentials into an app-private file with owner-only (0600) permissions to reduce macOS Keychain prompts. Reduced unnecessary background writes and per-frame state updates during live view and talk, and bounded and reused the transition snapshot when toggling talk or sound.',
+    'Added automatic in-page reconnect when a single-lens camera stream stalls, corrected Dock icon scaling and macOS title bar platform detection, shortened the audio worker wait after talk is established, kept delayed and pre-close window geometry saves, and added macOS x64 CI covering the front end, Rust, and camera simulation scenarios.',
+  ],
   '0.1.9': [
     'Added experimental packages for Windows ARM64, Linux x64 and ARM64, and Intel and Apple silicon Macs. Linux and macOS require manual updates and omit Windows widgets, native notifications and the bundled FFmpeg fallback.',
     'Added Windows device notifications and home insights for energy, water and consumables. Improved temperature and humidity history loading.',

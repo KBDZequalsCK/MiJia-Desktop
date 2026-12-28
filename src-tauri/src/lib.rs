@@ -4,8 +4,6 @@ pub mod airer;
 #[cfg(feature = "desktop")]
 mod app_runtime;
 pub mod app_settings;
-#[cfg(feature = "desktop")]
-pub mod app_update;
 pub mod auth;
 mod client_identity;
 mod cloud_backoff;
@@ -14,11 +12,7 @@ mod bathroom;
 mod bed;
 mod kettle;
 mod network;
-#[cfg(all(windows,feature="desktop"))]
-pub mod notifications;
 pub mod camera;
-#[cfg(feature = "desktop")]
-pub mod camera_decode;
 #[cfg(feature = "desktop")]
 mod camera_card_preview;
 #[cfg(feature = "desktop")]
@@ -33,12 +27,11 @@ mod onboarding;
 pub mod cloud_assistant;
 pub mod crypto;
 #[cfg(feature = "desktop")]
-mod desktop_idle;
-#[cfg(feature = "desktop")]
 mod detached_monitor;
 #[cfg(feature="desktop")]
 mod camera_mini;
 mod device_artwork;
+mod device_identity;
 pub mod dispenser;
 pub mod dispenser_config;
 pub mod dispenser_reminders;
@@ -54,9 +47,6 @@ pub mod history;
 mod reading_units;
 pub mod home_cards;
 pub mod home_scenes;
-pub mod idle_policy;
-#[cfg(any(all(feature = "desktop", windows), test))]
-mod widget_pointer;
 pub mod ir_remote;
 #[cfg(feature = "desktop")]
 mod local_secret;
@@ -68,8 +58,6 @@ pub mod mcp;
 pub mod resource_policy;
 #[cfg(feature = "desktop")]
 mod resources;
-#[cfg(feature = "desktop")]
-mod desktop_widgets;
 pub mod mcp_core;
 pub mod media_storage;
 mod metadata_cache;
@@ -102,8 +90,6 @@ pub mod washer_command;
 pub mod washer_programs;
 pub mod washer_runtime;
 mod washer_zones;
-pub mod widget_layout;
-pub mod widget_grid;
 
 #[cfg(all(feature = "ui-inspect", debug_assertions))]
 fn inspection_webview<M: tauri::Manager<tauri::Wry>>(
@@ -143,24 +129,11 @@ mod desktop {
     async fn choose_media_storage(
         window: tauri::WebviewWindow,
     ) -> Result<Option<crate::media_storage::View>> {
-        #[cfg(target_os = "windows")]
-        {
-            let owner = window
-                .hwnd()
-                .map_err(|_| crate::error::AppError::invalid("无法取得设置窗口。"))?
-                .0 as isize;
-            tauri::async_runtime::spawn_blocking(move || crate::media_storage::choose(owner))
-                .await
-                .map_err(|_| crate::error::AppError::invalid("文件夹选择窗口意外关闭。"))?
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            tauri::async_runtime::spawn_blocking(move || {
-                crate::media_storage::choose_window(&window)
-            })
-            .await
-            .map_err(|_| crate::error::AppError::invalid("文件夹选择窗口意外关闭。"))?
-        }
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::media_storage::choose_window(&window)
+        })
+        .await
+        .map_err(|_| crate::error::AppError::invalid("文件夹选择窗口意外关闭。"))?
     }
     #[tauri::command]
     async fn vacuum(
@@ -824,9 +797,6 @@ mod desktop {
     async fn logout(state: tauri::State<'_, AppState>, app: tauri::AppHandle) -> Result<()> {
         if let Some(plugins)=app.try_state::<crate::plugins::PluginHost>(){plugins.reset();}
         let result = state.logout().await;
-        if let Some(widgets) = app.try_state::<std::sync::Arc<crate::desktop_widgets::Widgets>>() {
-            let _ = widgets.reconcile().await;
-        }
         app.state::<crate::app_runtime::Runtime>()
             .mcp
             .engine
@@ -841,13 +811,10 @@ mod desktop {
     #[tauri::command]
     async fn select_home(
         state: tauri::State<'_, AppState>,
-        app: tauri::AppHandle,
         home_id: String,
         manual: Option<bool>,
     ) -> Result<HomeSnapshot> {
-        let snapshot = crate::cloud_backoff::inventory(manual, state.select_home(home_id)).await?;
-        app.state::<std::sync::Arc<crate::desktop_widgets::Widgets>>().wake();
-        Ok(snapshot)
+        crate::cloud_backoff::inventory(manual, state.select_home(home_id)).await
     }
     #[tauri::command]
     async fn refresh_devices(
@@ -897,9 +864,8 @@ mod desktop {
             .await
     }
     #[tauri::command]
-    async fn switch_group_control(app:tauri::AppHandle,state:tauri::State<'_,AppState>,home_id:String,generation:u64,did:String,group_id:String,on:bool,request_id:String,confirm_only:Option<bool>)->Result<crate::home_cards::switch_group::GroupResult>{
-        let result = state.control_switch_group(home_id, generation, did, group_id, on, request_id, confirm_only.unwrap_or(false)).await?;
-        app.state::<std::sync::Arc<crate::desktop_widgets::Widgets>>().publish_switch_group(&result);Ok(result)
+    async fn switch_group_control(state:tauri::State<'_,AppState>,home_id:String,generation:u64,did:String,group_id:String,on:bool,request_id:String,confirm_only:Option<bool>)->Result<crate::home_cards::switch_group::GroupResult>{
+        state.control_switch_group(home_id, generation, did, group_id, on, request_id, confirm_only.unwrap_or(false)).await
     }
     #[tauri::command]
     async fn home_cards(
@@ -923,10 +889,16 @@ mod desktop {
         state.home_card_large_available(&home_id,generation,&did).await
     }
     #[tauri::command]
-    async fn home_card_control(app:tauri::AppHandle,state:tauri::State<'_,AppState>,home_id:String,generation:u64,did:String,change:crate::home_cards::presentation::CardControlChange) -> Result<crate::home_cards::presentation::CardControlResult> {
+    async fn change_home_card(state:tauri::State<'_,AppState>,home_id:String,generation:u64,did:String,intent:String,confirm:Option<bool>) -> Result<crate::home_cards::HomeCardResult> {
+        if !matches!(intent.as_str(), "on" | "off" | "open" | "close" | "pause") {
+            return Err(crate::error::AppError::invalid("不支持的卡片操作。"));
+        }
+        state.change_home_card(home_id,generation,did,intent,confirm.unwrap_or(false)).await
+    }
+    #[tauri::command]
+    async fn home_card_control(state:tauri::State<'_,AppState>,home_id:String,generation:u64,did:String,change:crate::home_cards::presentation::CardControlChange) -> Result<crate::home_cards::presentation::CardControlResult> {
         let field=if change.value.is_boolean()||change.value.is_number(){Some(format!("template:{}:{}",change.template_id,change.control_id))}else{None};
         let result=if change.confirm_only{state.change_home_card_control(home_id,generation,did,change).await?}else{state.with_ui_submission(&home_id.clone(),generation,&did.clone(),field,Some(change.request_id.clone()),change.expires_at,Box::pin(async{state.change_home_card_control(home_id,generation,did,change).await})).await?};
-        app.state::<std::sync::Arc<crate::desktop_widgets::Widgets>>().publish_presentation(&result);
         Ok(result)
     }
 
@@ -1363,10 +1335,6 @@ mod desktop {
             .await
     }
     pub fn run() {
-        #[cfg(windows)]
-        if !crate::camera_decode::webview_runtime_available() {
-            return;
-        }
         let context = tauri::generate_context!();
         // Explicit opt-in inspection of this app's real WebView for integration
         // verification. Release builds never enable a debugging endpoint.
@@ -1377,29 +1345,19 @@ mod desktop {
             (context, window)
         };
         let builder=tauri::Builder::default();
-        #[cfg(windows)]
-        let builder=builder.plugin(crate::notifications::plugin());
         builder
             .plugin(tauri_plugin_single_instance::init(|app, args, _| {
-                #[cfg(windows)]
-                if crate::notifications::activation(&args) {
-                    crate::app_runtime::Runtime::show(app, "notification");
-                    return;
-                }
                 if args.iter().any(|a| a == "--quit") {
                     crate::app_runtime::Runtime::quit(app);
                 } else if !args.iter().any(|a| a == "--autostart") {
                     crate::app_runtime::Runtime::show(app, "open");
                 }
             }))
-            .plugin(crate::camera_decode::playback_options())
             .plugin(tauri_plugin_autostart::init(
                 tauri_plugin_autostart::MacosLauncher::LaunchAgent,
                 Some(vec!["--autostart"]),
             ))
             .plugin(tauri_plugin_dialog::init())
-            .plugin(tauri_plugin_updater::Builder::new().build())
-            .plugin(crate::desktop_widgets::wallpaper_plugin())
             .on_page_load(|webview, payload| {
                 if webview.label() == "main" && matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
                     if let Some(runtime) = webview.try_state::<crate::app_runtime::Runtime>() {
@@ -1414,14 +1372,8 @@ mod desktop {
             .on_window_event(crate::app_runtime::Runtime::event)
             .manage(AppState::new().expect("初始化客户端失败"))
             .setup(move |app| {
-                #[cfg(windows)]
-                crate::app_runtime::startup_migration::migrate_default_autostart(app.handle());
                 app.state::<AppState>().install_ui_events(app.handle().clone());
                 crate::app_runtime::Runtime::install(app.handle())
-                    .map_err(|e| std::io::Error::other(e.message))?;
-                crate::desktop_widgets::Widgets::install(app.handle())
-                    .map_err(|e| std::io::Error::other(e.message))?;
-                crate::app_update::Updates::install(app.handle())
                     .map_err(|e| std::io::Error::other(e.message))?;
                 crate::plugins::PluginHost::install(app.handle())
                     .map_err(|e| std::io::Error::other(e.message))?;
@@ -1433,7 +1385,7 @@ mod desktop {
                 #[cfg(all(feature = "ui-inspect", debug_assertions))]
                 {
                     // Builder paths are absolute; an independent folder avoids
-                    // WebView2 options conflicting with an already running app.
+                    // browser options conflicting with an already running app.
                     crate::inspection_webview(tauri::WebviewWindowBuilder::from_config(app, &inspect_window)?).build()?;
                 }
                 if let (Some(window), Some(icon)) =
@@ -1443,7 +1395,7 @@ mod desktop {
                 }
                 Ok(())
             })
-            .invoke_handler(crate::camera_mini::guard(crate::desktop_widgets::guard(detached_monitor::guard(tauri::generate_handler![
+            .invoke_handler(crate::camera_mini::guard(detached_monitor::guard(tauri::generate_handler![
                 crate::plugins::plugins_action,
                 crate::plugins::plugin_image,
                 crate::camera_mini::open_camera_mini,
@@ -1457,23 +1409,6 @@ mod desktop {
                 crate::camera_mini::camera_mini_window,
                 crate::touch_window::touch_window_move,
                 crate::camera_mini::camera_mini_retry,
-                crate::camera_decode::camera_decode_open,
-                crate::camera_decode::camera_decode_viewport,
-                crate::camera_decode::camera_decode_feed,
-                crate::camera_decode::camera_decode_finish,
-                crate::camera_decode::camera_decode_ack,
-                crate::camera_decode::camera_decode_close,
-                crate::desktop_widgets::desktop_widget_support,
-                crate::desktop_widgets::grid::desktop_widget_grids,
-                crate::desktop_widgets::desktop_widget_regions,
-                crate::desktop_widgets::desktop_widget_diagnostics,
-                crate::desktop_widgets::desktop_widget_pin,
-                crate::desktop_widgets::desktop_widget_unpin,
-                crate::desktop_widgets::desktop_widget_snapshot,
-                crate::desktop_widgets::desktop_widget_control,
-                crate::desktop_widgets::desktop_widget_card_control,
-                crate::desktop_widgets::desktop_widget_switch_group,
-                crate::desktop_widgets::desktop_widget_open,
                 crate::camera_card_preview::camera_card_preview_open,
                 crate::camera_gallery::camera_gallery_open,
                 crate::camera_gallery::camera_gallery_close,
@@ -1483,11 +1418,6 @@ mod desktop {
                 crate::camera_card_preview::camera_card_preview_listen,
                 crate::camera_card_preview::camera_card_preview_quality,
                 crate::camera_card_preview::camera_card_preview_close,
-                crate::desktop_widgets::desktop_widget_gesture,
-                crate::desktop_widgets::desktop_widget_geometry,
-                crate::desktop_widgets::desktop_widget_large_available,
-                crate::desktop_widgets::desktop_widget_viewport,
-                crate::desktop_widgets::desktop_widget_menu,
                 crate::app_runtime::application_settings,
                 crate::network::network_settings,
                 crate::network::save_network_settings,
@@ -1497,15 +1427,9 @@ mod desktop {
                 crate::app_runtime::desktop_claim_startup_monitor,
                 crate::app_runtime::desktop_cancel_startup_monitor,
                 crate::app_runtime::change_desktop_option,
-                crate::desktop_idle::desktop_frontend_idle,
                 crate::resources::desktop_resource_snapshot,
-                crate::app_update::app_update_status,
-                crate::app_update::check_app_update,
-                crate::app_update::start_app_update,
-                crate::app_update::result::app_update_result,
-                crate::app_update::result::acknowledge_app_update,
-                crate::app_update::result::open_app_release_notes,
-                crate::app_update::result::open_app_project,
+                crate::app_runtime::open_app_release_notes,
+                crate::app_runtime::open_app_project,
                 crate::app_runtime::change_application_settings,
                 crate::app_runtime::mcp_connection_config,
                 crate::app_runtime::mcp_rotate_key,
@@ -1579,6 +1503,7 @@ mod desktop {
                 home_cards,
                 home_card_presentations,
                 home_card_large_available,
+                change_home_card,
                 home_card_control,
                 switch_group_control,
                 home_scenes,
@@ -1617,7 +1542,7 @@ mod desktop {
                 confirm_property,
                 read_climate_mode,
                 run_action
-            ]))))
+            ])))
             .build(context)
             .expect("运行客户端失败")
             .run(|app, event| {
@@ -1625,8 +1550,6 @@ mod desktop {
                 if let tauri::RunEvent::Reopen { .. } = event {
                     crate::app_runtime::Runtime::show(app, "open");
                 }
-                #[cfg(not(target_os = "macos"))]
-                let _ = (app, event);
             });
     }
 }

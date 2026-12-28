@@ -119,4 +119,16 @@ describe('fryer ordered reports',()=>{
  it('does not confirm an early cook start for a future reservation',()=>{const c:FryerChange={operation:'start',mode:0,minutes:15,temperature:180,keepWarm:true,finishAt:now+3600};expect(fryerMatches(report(),c)).toBe(false);expect(fryerMatches(report({status:3,reservationMinutes:45}),c)).toBe(true);});
  it('sends an uncertain start once and verifies only through reads',async()=>{vi.useFakeTimers();vi.setSystemTime(now*1000);const send=vi.fn(async()=>{throw{kind:'network',message:'timeout'};}),state=new FryerState({read:async()=>report({status:1}),change:send},()=>{},()=>{});state.bind({homeId:'home',generation:1,did:'fixture'},'scope');await state.read();void state.change({operation:'start',mode:0,minutes:15,temperature:180,keepWarm:true,finishAt:null});await vi.advanceTimersByTimeAsync(25000);expect(send).toHaveBeenCalledTimes(1);state.close();});
  it('does not retain reports across account or household changes',async()=>{vi.useFakeTimers();const state=new FryerState({read:async c=>report({did:c.did}),change:async()=>{throw Error('unused');}},()=>{},()=>{});state.bind({homeId:'home',generation:1,did:'fixture'},'one');await state.read();expect(state.report).toBeDefined();state.bind({homeId:'other',generation:2,did:'second'},'two');expect(state.report).toBeUndefined();await state.read();expect(state.report?.did).toBe('second');state.close();});
+ it.each([1,2,3,4])('does not redraw status %s every second between ordinary reads',async status=>{
+  vi.useFakeTimers();vi.setSystemTime(now*1000);const read=vi.fn(async()=>report({status})),changed=vi.fn();
+  const state=new FryerState({read,change:async()=>{throw Error('unused');}},changed,()=>{});state.bind({homeId:'home',generation:1,did:'fixture'},'scope');await state.read();read.mockClear();changed.mockClear();
+  await vi.advanceTimersByTimeAsync(4999);expect(read).not.toHaveBeenCalled();expect(changed).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);expect(read).toHaveBeenCalledOnce();expect(changed).toHaveBeenCalledOnce();state.close();
+ });
+ it('still reads as soon as a sub-minute cooking deadline expires',async()=>{
+  vi.useFakeTimers();vi.setSystemTime(now*1000);const read=vi.fn(async()=>report({clockAt:now,clockSeconds:2})),changed=vi.fn();
+  const state=new FryerState({read,change:async()=>{throw Error('unused');}},changed,()=>{});state.bind({homeId:'home',generation:1,did:'fixture'},'scope');await state.read();read.mockClear();changed.mockClear();
+  await vi.advanceTimersByTimeAsync(1999);expect(read).not.toHaveBeenCalled();expect(changed).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);expect(read).toHaveBeenCalledOnce();expect(changed).toHaveBeenCalledOnce();state.close();
+ });
 });
