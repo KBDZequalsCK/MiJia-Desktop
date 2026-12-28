@@ -266,4 +266,30 @@ describe('camera microphone cancellation without real capture',()=>{
   currentPending.resolve();await vi.waitFor(()=>expect(currentSend).toHaveBeenCalledTimes(2));
   expect(failed).not.toHaveBeenCalled();audio.dispose();expect(audio.microphoneActive).toBe(false);
  });
+ it('tolerates encoder startup queue bursts and drops sustained overload without ending talk',async()=>{
+  const failed=vi.fn(),sent:Float32Array[]=[],timestamps:number[]=[],closed=vi.fn();
+  let encodeCalls=0,encoderInst:{encodeQueueSize:number}|undefined,processorNode:{onaudioprocess:((event:unknown)=>void)|null}|undefined;
+  class AudioDataMock{numberOfFrames:number;constructor(init:{numberOfFrames:number;timestamp:number}){this.numberOfFrames=init.numberOfFrames;timestamps.push(init.timestamp);}close=closed;}
+  class Encoder{static isConfigSupported=async()=>({supported:true});state='configured';encodeQueueSize=0;constructor(){encoderInst=this;}encode(frame:AudioDataMock){encodeCalls++;sent.push(new Float32Array(frame.numberOfFrames));}configure(){}close(){this.state='closed';}}
+  vi.stubGlobal('window',{AudioEncoder:Encoder,AudioData:AudioDataMock});
+  const track=Object.assign(new EventTarget(),{stop:vi.fn(),readyState:'live'}),stream={getTracks:()=>[track],getAudioTracks:()=>[track]};
+  vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:async()=>stream}});
+  const node=()=>({connect:vi.fn(),disconnect:vi.fn()});
+  vi.stubGlobal('AudioContext',class extends EventTarget{state='running';resume=async()=>{};close=async()=>{};createMediaStreamSource=node;createScriptProcessor=()=>{processorNode={...node(),onaudioprocess:null};return processorNode;};createMediaStreamDestination=()=>({connect:vi.fn(),disconnect:vi.fn()});destination={};});
+  const audio=new CameraAudio();await audio.startMicrophone(16000,async()=>{},failed);
+  const feed=(queue:number)=>{encoderInst!.encodeQueueSize=queue;processorNode!.onaudioprocess!({inputBuffer:{getChannelData:()=>new Float32Array(1024),sampleRate:16000}});};
+
+  feed(12); // Transient startup burst above the old 8-frame kill threshold must not end the call.
+  expect(encodeCalls).toBe(3);expect(failed).not.toHaveBeenCalled();expect(audio.microphoneActive).toBe(true);
+
+  feed(60); // Sustained overload above MICROPHONE_QUEUE_LIMIT drops excess input instead of growing latency.
+  feed(70);
+  expect(encodeCalls).toBe(3);expect(failed).not.toHaveBeenCalled();expect(audio.microphoneActive).toBe(true);
+
+  feed(0); // Encoder drains: encoding resumes and timestamps stay monotonic.
+  expect(encodeCalls).toBe(6);expect(sent.length).toBe(6);
+  for(let i=1;i<timestamps.length;i++)expect(timestamps[i]).toBeGreaterThan(timestamps[i-1]);
+  expect(closed).toHaveBeenCalledTimes(6);expect(failed).not.toHaveBeenCalled();
+  audio.dispose();expect(audio.microphoneActive).toBe(false);
+ });
 });

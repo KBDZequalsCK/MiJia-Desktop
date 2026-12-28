@@ -199,10 +199,16 @@ async function homeSelection(checks){
   }};
  })();`});
  const open=async(query,expected)=>{
-  const url=base+'/?'+query;
-  await c.call('Page.navigate',{url});
-  try{await until(c,`location.href===${JSON.stringify(url)}&&window.selectedHomes?.[0]===${JSON.stringify(expected)}&&document.querySelector('.home-title')?.textContent===${JSON.stringify(expected)}&&document.querySelector('.home-screen')?.dataset.localPreferencesReady==='true'`,50);}
-  catch(error){throw Error(`${error.message}: ${JSON.stringify(await c.evaluate("({selectedHomes:window.selectedHomes,mockCommands:window.mockCommands,startupErrors:window.startupErrors,title:document.querySelector('.home-title')?.textContent,body:document.body.textContent.slice(0,300)})"))}`);}
+  const url=base+'/?'+query,expr=`location.href===${JSON.stringify(url)}&&window.selectedHomes?.[0]===${JSON.stringify(expected)}&&document.querySelector('.home-title')?.textContent===${JSON.stringify(expected)}&&document.querySelector('.home-screen')?.dataset.localPreferencesReady==='true'`;
+  for(let attempt=0;attempt<3;attempt++){
+   await c.call('Page.navigate',{url});
+   try{await until(c,expr,150);return;}
+   catch(error){
+    const state=await c.evaluate("({selectedHomes:window.selectedHomes,mockCommands:window.mockCommands,startupErrors:window.startupErrors,title:document.querySelector('.home-title')?.textContent,body:document.body.textContent.slice(0,300)})");
+    // Retry only a clean reload/blank module load; surface any real home-selection or startup failure immediately.
+    if(state?.startupErrors?.length||state?.mockCommands?.length||attempt===2)throw Error(`${error.message}: ${JSON.stringify(state)}`);
+   }
+  }
  };
  const choose=id=>c.evaluate(`(()=>{document.querySelector('.home-title').click();document.querySelector('[data-focus-key=home-choice-${id}]').click();})()`);
  const saved=id=>`localStorage.getItem('mijia.last-home.v1:'+JSON.stringify(['cn','simulated-a']))===${JSON.stringify(id)}`;

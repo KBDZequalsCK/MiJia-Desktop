@@ -243,7 +243,8 @@ export class CameraAudio{
   const frames=new CameraMicrophoneFrames(rate,input=>{
    if(epoch!==this.epoch)return;this.voice?.push(input,rate);if(codec==='pcma'){enqueue(encodePcma(input));return;}
    if(pcmFallback){enqueue(pcmPacket(input));return;}
-   if((this.encoder?.encodeQueueSize??0)>8){fail('本机音频编码未及时完成，通话已结束。');return;}
+   // Bound encoder latency by dropping excess real-time input, never by ending the call on a transient startup burst.
+   if((this.encoder?.encodeQueueSize??0)>MICROPHONE_QUEUE_LIMIT){samples+=input.length;return;}
    const frame=new codecs.AudioData({format:'f32-planar',sampleRate:rate,numberOfFrames:input.length,numberOfChannels:1,timestamp:Math.round(samples*1000000/rate),data:input});samples+=input.length;try{this.encoder!.encode(frame);}finally{frame.close();}
   },duration);
   this.processor.onaudioprocess=event=>{

@@ -66,7 +66,11 @@ async function checkTalkUplink(){
    const destination=audio.createMediaStreamDestination(),track=destination.stream.getAudioTracks()[0];
    tone.connect(destination);
    Object.defineProperty(devices,'getUserMedia',{configurable:true,value:async()=>destination.stream});
-   let packets=0,wrongSize=false,started=false,stops=0;
+   let packets=0,wrongSize=false,started=false,stops=0,trackEndedEvent=false;
+   track.addEventListener('ended',()=>{trackEndedEvent=true;});
+   const messages:string[]=[];
+   const messageObserver=new MutationObserver(()=>{messages.push(player.stage.getAttribute('aria-description')??'');});
+   messageObserver.observe(player.stage,{attributes:true,attributeFilter:['aria-description']});
    const label=name+' '+route;
    source.cameraCommand=async(_context,_session,op)=>{
     if(op.kind==='listen')return {state:op.enabled?'listening':'muted'};
@@ -90,13 +94,13 @@ async function checkTalkUplink(){
     while(packets<4&&!wrongSize&&player.audioControls.talking&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
     check(label+' encodes synthetic '+codec+' into a confirmed scoped uplink',packets>=4&&!wrongSize&&player.audioControls.talking,()=>{
      const audio=Reflect.get(player,'audio') as {context?:AudioContext;microphoneContext?:AudioContext};
-     return {packets,wrongSize,talking:player.audioControls.talking,track:track.readyState,captureContext:audio.microphoneContext?.state,speakerContext:audio.context?.state,videoState:player.stage.dataset.videoState};
+     return {packets,wrongSize,started,talking:player.audioControls.talking,track:track.readyState,trackEndedEvent,captureContext:audio.microphoneContext?.state,speakerContext:audio.context?.state,messages,ua:navigator.userAgent};
     });
     await player.toggleTalk();
     const before=packets;
     await new Promise(resolve=>setTimeout(resolve,60));
     check(label+' releases capture and sends no late packets',track.readyState==='ended'&&stops===1&&before===packets&&!player.audioControls.talking);
-   }finally{player.dispose();player.stage.remove();tone.disconnect(destination);track.stop();}
+   }finally{messageObserver.disconnect();player.dispose();player.stage.remove();tone.disconnect(destination);track.stop();}
   }
  }finally{
   if(original)Object.defineProperty(devices,'getUserMedia',original);else Reflect.deleteProperty(devices,'getUserMedia');
