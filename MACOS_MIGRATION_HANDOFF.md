@@ -81,7 +81,7 @@
 - `website/app/release.ts`：`project` 改为 `KBDZequalsCK/MiJia-Desktop`；标签规则收敛为 `v<版本>`；资产名按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，与 `scripts/release-platforms.mjs` 产出的文件名一致。资产名与标签解耦，因此标签改名不会让下载链接失配。
 - 同步改到本仓库：应用内「GitHub」与「更新日志」入口（`src-tauri/src/app_runtime.rs`）、发布说明文档链接（`scripts/publish-release.mjs`）、示例快照来源（`scripts/export-showcase.mjs`）、网站 CI 守卫（`.github/workflows/website.yml` 四处）、SEO 作者与 `sameAs`（`website/app/seo.ts`）、页脚开发者署名（`website/app/site-footer.tsx`）、首页开源文案（`website/app/promo.tsx`）、`llms.txt` 仓库与文档链接、品牌图标来源标注（`website/public/brand-icon-provenance.json`）、反馈页与 VPS 同步的旧链接（`website/feedback/public/entry.js`、`website/deploy/vps/sync.py` 及其测试）、IndexNow 测试夹具、README 文档链接、插件开发技能文档的源码链接。
 - **保留指向旧仓库的地方属于正确的归属或独立仓库**：README 的「基于…二次开发」与致谢、上游 issues 反馈入口、`docs/PLUGIN_PUBLISHING.md` 与插件目录仓库（`mijia-desktop-plugin-registry`）、MCHOSE HUB 插件仓库、`website/public/licenses/THIRD_PARTY_NOTICES.md` 的示例 UI 上游来源声明、插件测试里的仓库名桩数据。
-- **标签统一**：历史 release 用的是 `v0.1.10-macos`，与流水线约定（`v${version}`）、`scripts/version.mjs` 的版本检查、以及 `website/app/notes.ts` 的 `v`+版本 匹配规则都冲突——后者会让网站更新日志页不显示 0.1.10 条目。已改为唯一标签 `v0.1.10`（旧的 `v0.1.10-macos` git tag 已删除，仓库中只剩一个标签），并重新上传构建产物：`mijia-desktop-v0.1.10-macos-x64.dmg`、`.app.tar.gz`、`SHA256SUMS`、`SHA256.json`、`build.json`（随后已重新构建并上传包含小窗按钮修复的正式签名包：`build.json` 的 commit 为 `44f9d3fe65cc08a3fe4100f7c01cdfe083839168`（`unsignedLocal: false`）。实测字节数与 SHA256：DMG 29814039 字节 / `25b236a7babc97dbe2f3c4b69d18fe900faf69ea851ac8d79fc0b22ae197ee6c`；`.app.tar.gz` 29920779 字节 / `f5bcc56aaafd8592125b166d74fcc7dec8c319eb0b1cd69cf53d6951b0f18263`（上传后重新下载回本地与 `SHA256SUMS` 逐一比对一致））。`website/app/release.ts` 的标签规则同步收敛为只接受 `v<版本>`，资产名仍按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，因此标签改名不会让下载链接失配。
+- **标签统一**：历史 release 用的是 `v0.1.10-macos`，与流水线约定（`v${version}`）、`scripts/version.mjs` 的版本检查、以及 `website/app/notes.ts` 的 `v`+版本 匹配规则都冲突——后者会让网站更新日志页不显示 0.1.10 条目。已改为唯一标签 `v0.1.10`（旧的 `v0.1.10-macos` git tag 已删除，仓库中只剩一个标签），并重新上传构建产物：`mijia-desktop-v0.1.10-macos-x64.dmg`、`.app.tar.gz`、`SHA256SUMS`、`SHA256.json`、`build.json`（随后已两次重新构建并上传正式签名包（含小窗按钮修复与通话编码队列修复）：当前 `build.json` 的 commit 为 `9219437aa1340f7ffc8c37afa1f8b73341add447`（`unsignedLocal: false`）。实测字节数与 SHA256：DMG 29847644 字节 / `f7e5e2bcbe6f7e5c3d0aaad6dcafc08b538d02a3b4d382a0ecd04246ab8fea34`；`.app.tar.gz` 29935591 字节 / `fb12eca60754cab840c08acebbaa45633aa6c1c1f864e73678353a8b25598535`（上传后重新下载回本地与 `SHA256SUMS` 逐一比对一致，且新二进制内已无旧的挂断文案））。`website/app/release.ts` 的标签规则同步收敛为只接受 `v<版本>`，资产名仍按 `mijia-desktop-v<版本>-macos-<架构>.<ext>` 匹配，因此标签改名不会让下载链接失配。
 - 标签统一的连带修复：网站更新日志页此前因 `snapshot.published` 只有 `v0.1.10-macos` 而匹配不到 `v0.1.10`，0.1.10 的中英文条目都不显示；现在快照为 `published: ["v0.1.10"]`，两页均正常显示。
 - 文案随之更正：README（中英）说明本仓库已发布 GitHub Release、当前 `v0.1.10` 为 Intel（x64）构建；`llms.txt`、SEO 描述与首页开源文案改为"按 Mac 处理器提供安装包"，不再宣称已同时提供两种架构的发布包。
 - **GitHub Pages 部署**：网站已改部署到本仓库的 Pages（`https://kbdzequalsck.github.io/MiJia-Desktop/`，已在 GitHub 开启 `build_type=workflow`）。`seo.ts` 的站点根地址按 `NEXT_PUBLIC_SITE_ORIGIN`（默认 `https://kbdzequalsck.github.io`）与 `NEXT_PUBLIC_SITE_BASE_PATH` 拼接；CI 设置 `NEXT_PUBLIC_SITE_BASE_PATH=/MiJia-Desktop`，`upload-pages-artifact` 直接上传完整导出 `website/out`，不再走上游的跳转壳、VPS 同步打包与 IndexNow 推送（`indexnow` job 已移除，`pages-redirects`/`package-vps-site` 脚本与其单元测试仍保留）。问题反馈链接改指本仓库 GitHub Issues（上游反馈服务只接受上游域名来源）。另新增 `website/app/stats-snapshot.ts` 为 `github-stats.json` 显式声明类型，避免空 `downloads` 被推断为 `never[]` 导致 CI 的 `tsc` 失败。
@@ -92,7 +92,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| 前端 `npm test` | 100 个文件，1453 项通过（新增 `src/ui/monitor-tile.test.ts` 2 项回归测试） |
+| 前端 `npm test` | 100 个文件，1454 项通过（含 `monitor-tile` 与 `camera-audio` 新增回归测试） |
 | 前端 `npm run check` | 零类型错误 |
 | Rust `cargo test --locked --lib` | 893 项通过，13 项按条件忽略 |
 | Rust `cargo check --locked --all-targets` | 通过 |
@@ -176,7 +176,15 @@ PATH="$HOME/.cargo/bin:$PATH" bash scripts/build-macos.sh                    # �
 
 - 已清理约 35 GB（32.9 GiB）本机空间：`src-tauri/target/debug`（约 30 GB）、`src-tauri/target/x86_64-apple-darwin/debug`（约 0.8 GB）、`website/.next` 与 `website/out`、`.cache` 下历史浏览器回归日志，以及系统临时目录 `$TMPDIR` 中残留的 49 个 `mijia-offline-browser-*` Chrome profile（2.3 GB）和 `mijia-desktop-options-*` 测试临时目录（69 MB）。
 - **保留** `src-tauri/target/release`（约 558 MB）：Cargo 在 `--target x86_64-apple-darwin` 时仍把宿主 proc-macro（如 `serde_derive` 的 `.dylib`）放在这里。曾因编译中途删除它导致后续 bin 编译报 `E0463: can't find crate for serde_derive`（当时 lib 已把 dylib 映射进内存所以编完，后续新起的 bin 进程找不到磁盘文件）。**绝不要在 `cargo`/`tauri build` 运行期间清理任何 `target/` 子目录。**
-- 保留正式 release 目标缓存 `src-tauri/target/x86_64-apple-darwin/release`（约 1.9 GB），其中 `bundle/macos/米家Desktop.app` 是 `/Applications/米家Desktop.app` Finder 别名指向的最新本地证书签名包（`Authority=Mijia Desktop Local Signing`，`codesign --verify --deep --strict` 与生产边界检查均通过，构建 commit 为 `44f9d3f`）。构建过程只原地更新该 `.app`，未拷贝或修改 `/Applications` 别名，未启动或替换运行进程。
+- 保留正式 release 目标缓存 `src-tauri/target/x86_64-apple-darwin/release`（约 1.9 GB），其中 `bundle/macos/米家Desktop.app` 是 `/Applications/米家Desktop.app` Finder 别名指向的最新本地证书签名包（`Authority=Mijia Desktop Local Signing`，`codesign --verify --deep --strict` 与生产边界检查均通过，构建 commit 为 `9219437`）。构建过程只原地更新该 `.app`，未拷贝或修改 `/Applications` 别名，未启动或替换运行进程。
+
+## 通话编码器队列偶发挂断的真实缺陷修复（已修复）
+
+CI `Build` 的 `check-lifecycle-browser.mjs` 多次在首条对讲用例（`Y2 lan encodes synthetic opus...`）失败。在临时分支 `debug/talk-uplink-ci` 上用 24 组真实 `macos-15-intel` 样本诊断拿到确切消息（临时分支只用于诊断、从未合入 `main`，诊断完成后已删除）：
+
+- **根因**：CI Chrome 为 159（本机 Chrome 158 不复现）。`src/camera-audio.ts` 旧逻辑在 `AudioEncoder.encodeQueueSize` 瞬时超过 8 帧（约 160ms）时直接 `fail('本机音频编码未及时完成，通话已结束。')` 挂断通话。Chrome 159 的 Opus 编码器启动初期后台消费延迟会瞬时越过 8 帧，导致第一批 5 个上行包尚未产出（`packets:0`、`trackEndedEvent:false`）通话就被 `stopMicrophone()` 关闭。这对真实 Intel Mac 用户的通话开局同样是隐患。
+- **修复**：瞬时排队突发不再挂断通话；超过既有 `MICROPHONE_QUEUE_LIMIT`（50 帧）时丢弃超出的实时输入帧以限制延迟累积，并同步推进 `samples` 计数保证时间戳单调递增，编码器排空后自动恢复编码。真正的编码器 `error` 回调仍正常结束通话。
+- **测试**：`src/camera-audio.test.ts` 新增 1 项单测覆盖突发/过载丢帧/恢复；`resource-lifecycle-fixture.ts` 失败详情记录 stage 消息序列与 `ended` 事件来源；`check-lifecycle-browser.mjs` 的 `open()` 对零 `startupErrors` 且零 IPC 的干净 Vite 重载最多重试导航 3 次（单次 `until` 上限放宽到 30s），真实断言失败仍立即抛出。
 - `scripts/check-browser.mjs` 已修复临时 Chrome profile 泄漏（此前每次运行残留一个目录到 `$TMPDIR`）：`finally` 中关闭浏览器连接、等待 Vite/Chrome 退出（3 秒兜底 SIGKILL）后删除 `profile`。实测连跑后 `$TMPDIR` 中 `mijia-offline-browser-*` 残留数为 0，测试 26/26 通过。
 
 ## 工作区注意事项
